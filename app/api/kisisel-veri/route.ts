@@ -1,25 +1,44 @@
 // Kişisel verilerin şifrelenmesi / çözülmesi. Tarayıcı Supabase'den şifreli satırları RLS ile çeker,
 // şifreli alanları burada çözdürür; yazmadan önce de burada şifreletir. Ayrıntı: docs/kisisel-veri-sifreleme.md
+import { createHash } from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
-import { cagiraniGetir } from '@/lib/apiAuth'
+import { cagiraniGetir, type Cagiran } from '@/lib/apiAuth'
 import { rateLimit } from '@/lib/rate-limit'
 import { logAudit } from '@/lib/audit.server'
 import { cozDegerler, satirlariSifrele, sifrelemeAcik, tcIndeksleri, type Satir } from '@/lib/kisiselVeri.server'
 import { KAPSAM } from '@/lib/kisiselVeriKripto'
 
 const MAKS_DEGER = 20000
+// Oturum → kullanıcı ve rol, aynı sunucu örneğinde kısa süre bellekte tutulur. Her çözme isteğinde Supabase'e
+// iki ayrı istek (oturum doğrulama + profil) gitmesin diye. Süre kısa: rol değişikliği en geç bu kadar gecikir.
+const CAGIRAN_OMRU = 60 * 1000
+const cagiranOnbellek = new Map<string, { c: Cagiran; zaman: number }>()
+async function cagiranGetir(request: NextRequest, token: string): Promise<Cagiran | null> {
+  const anahtar = createHash('sha256').update(token).digest('base64url')
+  const o = cagiranOnbellek.get(anahtar)
+  if (o && Date.now() - o.zaman < CAGIRAN_OMRU) return o.c
+  const c = await cagiraniGetir(request)
+  if (c) {
+    if (cagiranOnbellek.size > 1000) cagiranOnbellek.clear()
+    cagiranOnbellek.set(anahtar, { c, zaman: Date.now() })
+  }
+  return c
+}
+
 const yanit = (govde: unknown, status = 200) => NextResponse.json(govde, { status, headers: { 'Cache-Control': 'no-store' } })
 
 export async function POST(request: NextRequest) {
-  const cagiran = await cagiraniGetir(request)
+  const token = request.headers.get('Authorization')?.replace('Bearer ', '')
+  if (!token) return yanit({ error: 'Yetkisiz' }, 401)
+  // Kimlik, oran sınırı ve gövde birbirini beklemeden aynı anda hazırlanır
+  const [cagiran, sinir, govde] = await Promise.all([
+    cagiranGetir(request, token),
+    rateLimit(`kisisel-veri:${createHash('sha256').update(token).digest('base64url').slice(0, 24)}`, 600, 60 * 1000),
+    request.json().catch(() => null) as Promise<{ islem?: string; degerler?: unknown; tablo?: unknown; satirlar?: unknown; tcler?: unknown } | null>,
+  ])
   if (!cagiran) return yanit({ error: 'Yetkisiz' }, 401)
-  const token = request.headers.get('Authorization')!.replace('Bearer ', '')
-
-  const { allowed } = await rateLimit(`kisisel-veri:${cagiran.user.id}`, 600, 60 * 1000)
-  if (!allowed) return yanit({ error: 'Çok fazla istek; biraz sonra tekrar deneyin.' }, 429)
-
-  let govde: { islem?: string; degerler?: unknown; tablo?: unknown; satirlar?: unknown; tcler?: unknown }
-  try { govde = await request.json() } catch { return yanit({ error: 'Geçersiz istek' }, 400) }
+  if (!sinir.allowed) return yanit({ error: 'Çok fazla istek; biraz sonra tekrar deneyin.' }, 429)
+  if (!govde) return yanit({ error: 'Geçersiz istek' }, 400)
 
   try {
     switch (govde.islem) {

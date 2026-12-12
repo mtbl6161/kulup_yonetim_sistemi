@@ -121,18 +121,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!zorla && yuklenenUid.current === uid) return
     yuklenenUid.current = uid
     try {
-      const { data: pData, error: pErr } = await supabase
-        .from('profiller')
-        .select('*')
-        .eq('id', uid)
-        .single()
+      // Profil, okul ve il tek sorguda (veritabanı uzak bölgede; her ayrı istek yüzlerce ms bekletir)
+      const birlesik = await supabase.from('profiller').select('*, okullar(*), iller(*)').eq('id', uid).single()
+      const { data: hamProfil, error: pErr } = birlesik.error && birlesik.error.code !== 'PGRST116'
+        ? await supabase.from('profiller').select('*').eq('id', uid).single() // ilişki tanımlı değilse eski yol
+        : birlesik
 
-      if (pErr) {
+      if (pErr || !hamProfil) {
         yuklenenUid.current = null
         setLoading(false)
         return
       }
-      setProfil(pData)
+      const tek = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v) ?? null
+      const { okullar: gomuluOkul, iller: gomuluIl, ...pData } = hamProfil as Profil & { okullar?: Okul | Okul[] | null; iller?: Il | Il[] | null }
+      setProfil(pData as Profil)
 
       // Son giriş yalnızca ilk yüklemede yazılır (yenilemede ve token tazelemede değil)
       if (!zorla) {
@@ -146,21 +148,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (pData?.rol === 'denetim_yetkilisi' && pData?.il_id) {
-        // Denetim yetkilisi: il bilgisini yükle
-        const { data: ilData } = await supabase
-          .from('iller')
-          .select('*')
-          .eq('id', pData.il_id)
-          .single()
-        setIl(ilData)
+        // Denetim yetkilisi: il bilgisi (gömülü gelmediyse ayrıca)
+        setIl(tek(gomuluIl) ?? (await supabase.from('iller').select('*').eq('id', pData.il_id).single()).data)
       } else if (pData?.okul_id) {
-        // Admin: okul bilgisini yükle
-        const { data: oData } = await supabase
-          .from('okullar')
-          .select('*')
-          .eq('id', pData.okul_id)
-          .single()
-        setOkul(oData)
+        // Admin: okul bilgisi (gömülü gelmediyse ayrıca)
+        setOkul(tek(gomuluOkul) ?? (await supabase.from('okullar').select('*').eq('id', pData.okul_id).single()).data)
       }
     } catch (err) {
       console.error('Profil yükleme hatası:', err)

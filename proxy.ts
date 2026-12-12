@@ -76,23 +76,32 @@ export async function proxy(request: NextRequest) {
                         || pathname.startsWith('/opengraph-image')
                         || isPaymentPage
 
-    // 1. BAKIM MODU KONTROLÜ
-    if (!isPublicPage && pathname !== '/favicon.ico') {
-      const { data: setting } = await supabase
-        .from('sistem_ayarlari')
-        .select('deger')
-        .eq('anahtar', 'bakim_modu')
-        .single()
+    // Veritabanı uzak bölgede: her istek yüzlerce ms. Bakım ayarı ile profil + okul (lisans) aynı anda istenir;
+    // okul, profille tek sorguda (gömülü) gelir. Eskiden bu dört istek art arda bekleniyordu.
+    const bakimGerekli = !isPublicPage && pathname !== '/favicon.ico'
+    const profilGerekli = !!user && pathname !== '/reset-password' && !isPaymentPage && !isKurulumPage
+    type OkulLisans = { odeme_durumu: string | null; lisans_bitis: string | null }
+    type ProfilLisans = { rol: string | null; okul_id: number | null; okullar?: OkulLisans | OkulLisans[] | null }
+    const profilGetir = async (): Promise<ProfilLisans | null> => {
+      if (!user) return null
+      const birlesik = await supabase.from('profiller').select('rol, okul_id, okullar(odeme_durumu, lisans_bitis)').eq('id', user.id).maybeSingle()
+      if (!birlesik.error) return birlesik.data as ProfilLisans | null
+      // Veritabanında profiller → okullar ilişkisi tanımlı değilse eski yoldan
+      const { data } = await supabase.from('profiller').select('rol, okul_id').eq('id', user.id).maybeSingle()
+      if (!data?.okul_id) return data
+      const { data: o } = await supabase.from('okullar').select('odeme_durumu, lisans_bitis').eq('id', data.okul_id).maybeSingle()
+      return { ...data, okullar: o }
+    }
+    const [bakimSonuc, profilSonuc] = await Promise.all([
+      bakimGerekli ? supabase.from('sistem_ayarlari').select('deger').eq('anahtar', 'bakim_modu').maybeSingle() : Promise.resolve({ data: null }),
+      (bakimGerekli || profilGerekli) ? profilGetir() : Promise.resolve(null),
+    ])
+    const profilLisans = profilSonuc
 
-      if (setting?.deger?.aktif === true) {
-        let isSuperAdmin = false
-        if (user) {
-          const { data: p } = await supabase.from('profiller').select('rol').eq('id', user.id).single()
-          isSuperAdmin = p?.rol === 'super_admin'
-        }
-        if (!isSuperAdmin) {
-          return NextResponse.redirect(new URL('/bakim', request.url))
-        }
+    // 1. BAKIM MODU KONTROLÜ
+    if (bakimGerekli && (bakimSonuc.data as { deger?: { aktif?: boolean } } | null)?.deger?.aktif === true) {
+      if (profilLisans?.rol !== 'super_admin') {
+        return NextResponse.redirect(new URL('/bakim', request.url))
       }
     }
 
@@ -110,12 +119,8 @@ export async function proxy(request: NextRequest) {
     }
 
     // 4. ROL & LİSANS KONTROLÜ
-    if (user && pathname !== '/reset-password' && !isPaymentPage && !isKurulumPage) {
-      const { data: profil } = await supabase
-        .from('profiller')
-        .select('rol, okul_id')
-        .eq('id', user.id)
-        .single()
+    if (profilGerekli) {
+      const profil = profilLisans
 
       // Auth hesabı var ama profil/okul kaydı yarım kalmış → deneme kurulumunu tamamlat
       if (!profil) {
@@ -142,11 +147,7 @@ export async function proxy(request: NextRequest) {
         const okulId = profil?.okul_id
         if (!okulId) return NextResponse.redirect(new URL('/odeme-yap', request.url))
 
-        const { data: okul } = await supabase
-          .from('okullar')
-          .select('odeme_durumu, lisans_bitis')
-          .eq('id', okulId)
-          .single()
+        const okul = Array.isArray(profil.okullar) ? profil.okullar[0] : profil.okullar
 
         const isDeneme = okul?.odeme_durumu === 'deneme' &&
                          okul?.lisans_bitis != null &&

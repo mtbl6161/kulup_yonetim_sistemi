@@ -64,21 +64,50 @@ function yerlestir(v: unknown): unknown {
   return v
 }
 
+// Aynı anda gelen çözme istekleri (ör. sayfanın Promise.all ile çektiği tablolar) tek API çağrısında toplanır
+const TOPLAMA_SURESI = 8 // ms
+let kuyruk = new Set<string>()
+let kuyrukSozu: Promise<void> | null = null
+const ucusta = new Map<string, Promise<void>>()
+
+function cozdur(oturum: Oturum, degerler: string[]): Promise<void> {
+  const beklenecek = new Set<Promise<void>>()
+  const yeni: string[] = []
+  for (const v of degerler) {
+    if (cozulmus.has(v)) continue
+    const u = ucusta.get(v)
+    if (u) beklenecek.add(u); else yeni.push(v)
+  }
+  if (yeni.length) {
+    for (const v of yeni) kuyruk.add(v)
+    kuyrukSozu ??= new Promise<void>(r => setTimeout(r, TOPLAMA_SURESI)).then(async () => {
+      const liste = [...kuyruk]
+      kuyruk = new Set()
+      kuyrukSozu = null
+      for (let i = 0; i < liste.length; i += 5000) {
+        const parca = liste.slice(i, i + 5000)
+        try {
+          const { sonuc } = await api<{ sonuc: (string | null)[] }>(oturum, { islem: 'coz', degerler: parca })
+          parca.forEach((v, j) => { if (sonuc[j] != null) cozulmus.set(v, sonuc[j]!) })
+        } catch (e) {
+          // Çözülemeyen alan ekranda kilit olarak görünür; konsola uyarı yeter
+          console.warn('[kisisel-veri] çözülemedi:', e instanceof Error ? e.message : e)
+        }
+      }
+      for (const v of liste) ucusta.delete(v)
+    })
+    for (const v of yeni) ucusta.set(v, kuyrukSozu)
+    beklenecek.add(kuyrukSozu)
+  }
+  return Promise.all(beklenecek).then(() => undefined)
+}
+
 /** Veri ağacındaki tüm şifreli değerleri çözer (gömülü nesneler dahil) */
 export async function kvCoz<T>(oturum: Oturum, veri: T): Promise<T> {
   const istenen = new Set<string>()
   topla(veri, istenen)
   if (!istenen.size) return veri
-  const liste = [...istenen]
-  for (let i = 0; i < liste.length; i += 5000) {
-    const parca = liste.slice(i, i + 5000)
-    try {
-      const { sonuc } = await api<{ sonuc: (string | null)[] }>(oturum, { islem: 'coz', degerler: parca })
-      parca.forEach((v, j) => { if (sonuc[j] != null) cozulmus.set(v, sonuc[j]!) })
-    } catch (e) {
-      console.error('[kisisel-veri] çözülemedi:', e instanceof Error ? e.message : e)
-    }
-  }
+  await cozdur(oturum, [...istenen])
   return yerlestir(veri) as T
 }
 
@@ -123,18 +152,23 @@ function kayitliSorgu(gercekFrom: (t: string) => unknown, tablo: string, oturum:
   })))
   const calistirIc = async () => {
     const kolonlar = SIFRELI_KOLONLAR[tablo]
-    const acik = kolonlar ? await acikMi(oturum) : false
+    if (!kolonlar) return calistirGercek(cagrilar, [])
+    const sifreliFiltre = ([ad, arg]: Cagri) =>
+      typeof ad === 'string' && FILTRE.has(ad) && typeof arg[0] === 'string' && kolonlar.includes(arg[0]) && !(ad === 'not' && arg[1] === 'is')
+    // Sunucuya "şifreleme açık mı?" yalnızca yazma ya da şifreli kolonda filtre varsa sorulur; düz okumalar beklemez
+    const acik = cagrilar.some(c => (typeof c[0] === 'string' && YUK.has(c[0])) || sifreliFiltre(c)) ? await acikMi(oturum) : false
     const sonradanSirala: { kolon: string; artan: boolean }[] = []
     const hazir: Cagri[] = []
     for (const [ad, arg] of cagrilar) {
-      if (!acik) { hazir.push([ad, arg]); continue }
-      if (typeof ad === 'string' && YUK.has(ad)) { hazir.push([ad, [await yukuSifrele(oturum, tablo, arg[0]), ...arg.slice(1)]]); continue }
       const kolon = typeof arg[0] === 'string' ? arg[0] : ''
+      // Şifreli kolona göre sıralama her durumda tarayıcıda yapılır (düz metin veride de sonuç aynı)
       if (ad === 'order' && kolonlar.includes(kolon)) {
         sonradanSirala.push({ kolon, artan: (arg[1] as { ascending?: boolean } | undefined)?.ascending !== false })
         continue
       }
-      if (typeof ad === 'string' && FILTRE.has(ad) && kolonlar.includes(kolon) && !(ad === 'not' && arg[1] === 'is')) {
+      if (!acik) { hazir.push([ad, arg]); continue }
+      if (typeof ad === 'string' && YUK.has(ad)) { hazir.push([ad, [await yukuSifrele(oturum, tablo, arg[0]), ...arg.slice(1)]]); continue }
+      if (sifreliFiltre([ad, arg])) {
         if (kolon === 'tc' && TC_INDEKSLI.has(tablo) && (ad === 'eq' || ad === 'neq' || ad === 'in')) {
           const degerler = ad === 'in' ? (arg[1] as unknown[]) : [arg[1]]
           const idx = await tcIndeks(oturum, tablo, degerler)
@@ -148,6 +182,10 @@ function kayitliSorgu(gercekFrom: (t: string) => unknown, tablo: string, oturum:
       }
       hazir.push([ad, arg])
     }
+    return calistirGercek(hazir, sonradanSirala)
+  }
+
+  const calistirGercek = async (hazir: Cagri[], sonradanSirala: { kolon: string; artan: boolean }[]) => {
     let q = gercekFrom(tablo) as Record<string | symbol, (...a: unknown[]) => unknown>
     for (const [ad, arg] of hazir) q = (q[ad] as (...a: unknown[]) => typeof q).apply(q, arg)
     const sonuc = await (q as unknown as Promise<{ data: unknown; error: unknown }>)

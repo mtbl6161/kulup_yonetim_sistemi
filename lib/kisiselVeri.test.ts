@@ -146,4 +146,16 @@ describe('şifreli Supabase istemcisi', () => {
     await istemci.from('ogrenciler').insert({ ad: 'ALİ' })
     expect((cagrilar.find(c => c[0] === 'insert')![1][0] as { ad: string }).ad).toBe('ALİ')
   })
+
+  it('aynı anda gelen okumaları tek çözme isteğinde toplar; düz okumada "durum" sorulmaz', async () => {
+    const sunucu = sahteSunucu()
+    vi.stubGlobal('fetch', sunucu)
+    const a = sahteIstemci([{ ad: sifrele(dek, OKUL, 1, 'ogrenciler', 'ad', 'ALİ') }])
+    const b = sahteIstemci([{ ogretmen: sifrele(dek, OKUL, 1, 'siniflar', 'ogretmen', 'AYŞE HOCA') }])
+    const [x, y] = await Promise.all([a.istemci.from('ogrenciler').select('*').order('soyad'), b.istemci.from('siniflar').select('*')])
+    expect(x.data[0].ad).toBe('ALİ')
+    expect(y.data[0].ogretmen).toBe('AYŞE HOCA')
+    const islemler = sunucu.mock.calls.map(c => JSON.parse(String((c[1] as RequestInit).body)).islem)
+    expect(islemler).toEqual(['coz'])
+  })
 })
