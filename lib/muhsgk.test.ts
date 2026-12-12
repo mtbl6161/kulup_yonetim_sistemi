@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adSoyadAyir, isyeriSicilAyir, latin5Kodla, meslekKodu, muhsgkEksikleri, muhsgkXml, sgkGunleri, telefonAyir, unvanAyir, type MuhsgkSatir } from './muhsgk'
+import { adSoyadAyir, isyeriSicilAyir, kartGunu, latin5Kodla, meslekKodu, muhsgkEksikleri, muhsgkXml, sgkGunleri, telefonAyir, unvanAyir, type MuhsgkSatir } from './muhsgk'
 import type { Ayarlar, Personel } from './types'
 
 const ayarlar = {
@@ -91,5 +91,35 @@ describe('muhsgkXml', () => {
     expect(muhsgkEksikleri(g)).toEqual([])
     expect(muhsgkEksikleri({ ...g, bilgiler: {}, eksikNedenleri: {} })).toContain('Vergi dairesi kodu (6 hane) girilmemiş')
     expect(muhsgkEksikleri({ ...g, eksikNedenleri: {} }).some(e => e.includes('eksik gün nedeni'))).toBe(true)
+  })
+})
+
+describe('kartGunu', () => {
+  it('işe giriş tarihi bu aydaysa günü, başka aydaysa null, yoksa undefined döner', () => {
+    expect(kartGunu('2026-12-02', 2026, 12)).toBe(2)
+    expect(kartGunu('2026-11-30', 2026, 12)).toBeNull()
+    expect(kartGunu('2027-01-05', 2026, 12)).toBeNull()
+    expect(kartGunu(null, 2026, 12)).toBeUndefined()
+    expect(kartGunu('', 2026, 12)).toBeUndefined()
+  })
+  it('30 Kasım çıkıp 2 Aralık yeniden giren personelin Aralık günleri giriş gününden sayılır', () => {
+    // 31 çeken Aralık'ta 2'sinde giren en çok 30 gün çalışır; tam çalıştıysa eksik gün yok
+    expect(sgkGunleri(225, kartGunu('2026-12-02', 2026, 12) ?? null, 2026, 12)).toEqual({ gun: 30, eksik: 0 })
+    // Ayın 10'unda giren tam çalıştıysa 22 gün
+    expect(sgkGunleri(225, 10, 2026, 12)).toEqual({ gun: 22, eksik: 0 })
+  })
+  it('ay içinde işten çıkanın günleri çıkış gününe kadar sayılır', () => {
+    // 15 Aralık'ta çıkan, tam çalıştıysa 15 gün
+    expect(sgkGunleri(225, null, 2026, 12, 15)).toEqual({ gun: 15, eksik: 0 })
+    // 30 Kasım'da çıkan (30 çeken ay) tam ay: 30 gün
+    expect(sgkGunleri(225, null, 2026, 11, 30)).toEqual({ gun: 30, eksik: 0 })
+    // 31 Aralık'ta çıkan tam ay: 30 gün
+    expect(sgkGunleri(225, null, 2026, 12, 31)).toEqual({ gun: 30, eksik: 0 })
+    // Aynı ay 5'inde girip 20'sinde çıkan: 16 gün
+    expect(sgkGunleri(225, 5, 2026, 12, 20)).toEqual({ gun: 16, eksik: 0 })
+    // Az çalıştıysa eksik gün çalışılabilir günlerden düşülür
+    expect(sgkGunleri(37.5, null, 2026, 12, 15)).toEqual({ gun: 5, eksik: 10 })
+    // Girişten önceki çıkış önceki döneme aittir
+    expect(sgkGunleri(225, 10, 2026, 12, 3)).toEqual({ gun: 22, eksik: 0 })
   })
 })

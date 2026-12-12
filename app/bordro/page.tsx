@@ -18,7 +18,7 @@ import ConfirmModal from '@/components/ConfirmModal'
 import { uyari } from '@/lib/diyalog'
 import { hataMesaji } from '@/lib/hata'
 import { useYukleme } from '@/lib/useYukleme'
-import { bordroOzetPdf, bordroSirala, bordroToplamlari } from '@/lib/bordroOzet'
+import { bordroOzetPdf, bordroGorunenSatirlar, bordroToplamlari, sgkGrupToplamlari } from '@/lib/bordroOzet'
 import { bordroSatirlariHesapla } from '@/lib/bordroHesap'
 import { istisnaKartiOlustur } from '@/lib/hesapKontrol'
 import { demoEpostaGoster, base64Blob } from '@/lib/demo/ekran'
@@ -511,10 +511,11 @@ export default function BordroPage() {
 
 
 
-  // Tüm personeli tek tabloda sıralı göster
-  const sortedSatirlar = bordroSirala(satirlar)
+  // Tüm personeli tek tabloda sıralı göster; denetim payı (Milli Eğitim'e ödenir) bordroda yer almaz
+  const sortedSatirlar = bordroGorunenSatirlar(satirlar)
+  const sgkGruplari = sgkGrupToplamlari(sortedSatirlar)
 
-  const { toplamBrut, toplamGvMatrah, toplamGvHesaplanan, toplamGvIstisna, toplamGv, toplamDvHesaplanan, toplamDvIstisna, toplamDv, toplamSgkKisi, toplamSgkIssiz, toplamKesinti, toplamNet, toplamSaat, toplamSgkDetayKisa, toplamSgkDetayMalul, toplamSgkDetaySaglik, toplamSgkDetayIssiz, toplamSgkDetayToplam } = bordroToplamlari(sortedSatirlar)
+  const { toplamSaat } = bordroToplamlari(sortedSatirlar)
   
   // Bordro henüz hesaplanmadıysa puantaj verilerinden toplamı çek
   const sistemToplamSaat = puantajData.reduce((sum, x) => {
@@ -833,58 +834,43 @@ return (
                     ))}
                   </tbody>
                   <tfoot>
-                    <tr style={{ background: '#f0e6d2', fontWeight: 800, borderTop: '2px solid #999' }}>
-                      {/* Cols 1-3: S.N + Görev + Ad */}
-                      <td colSpan={3} style={{ ...tdStyle, textAlign: 'left', fontWeight: 800, position: 'sticky', left: 0, zIndex: 1, background: '#f0e6d2', fontSize: 9 }}>TOPLAM</td>
-                      {/* Col 4: Mail (sadece ekranda) */}
-                      <td className="no-print" style={{ ...tdStyle, position: 'sticky', left: 295, background: '#f0e6d2' }}></td>
-                      {/* Col 5: Zarf (sadece ekranda) */}
-                      <td className="no-print" style={{ ...tdStyle, position: 'sticky', left: 335, background: '#f0e6d2' }}></td>
-                      {/* Col 6: TC - boş */}
-                      <td style={{ ...tdStyle, background: '#f0e6d2' }}></td>
-                      {/* Col 6: Ders Saati */}
-                      <td style={{ ...tdStyle, fontWeight: 800, background: '#f0e6d2' }}>{toplamSaat}</td>
-                      {/* Col 7: Saat Ücreti - boş (oran) */}
-                      <td style={{ ...tdStyle, background: '#f0e6d2' }}></td>
-                      {/* Col 8: Brüt */}
-                      <td style={{ ...tdStyle, fontWeight: 800, background: '#f0e6d2' }}>{fmt(toplamBrut)}</td>
-                      {/* Col 9: GV Matrahı */}
-                      <td style={{ ...tdStyle, fontWeight: 800, background: '#f0e6d2' }}>{fmt(toplamGvMatrah)}</td>
-                      {/* Col 10: GV Oran - boş */}
-                      <td style={{ ...tdStyle, background: '#f0e6d2' }}></td>
-                      {/* Col 11: Hesaplanan GV */}
-                      <td style={{ ...tdStyle, fontWeight: 800, background: '#f0e6d2' }}>{fmt(toplamGvHesaplanan)}</td>
-                      {/* Col 12: GV İstisnası */}
-                      <td style={{ ...tdStyle, fontWeight: 800, background: '#f0e6d2' }}>{fmt(toplamGvIstisna)}</td>
-                      {/* Col 13: GV Kesintisi */}
-                      <td style={{ ...tdStyle, fontWeight: 800, background: '#f0e6d2' }}>{fmt(toplamGv)}</td>
-                      {/* Col 14: Hesaplanan DV */}
-                      <td style={{ ...tdStyle, fontWeight: 800, background: '#f0e6d2' }}>{fmt(toplamDvHesaplanan)}</td>
-                      {/* Col 15: DV İstisnası */}
-                      <td style={{ ...tdStyle, fontWeight: 800, background: '#f0e6d2' }}>{fmt(toplamDvIstisna)}</td>
-                      {/* Col 16: DV Kesintisi */}
-                      <td style={{ ...tdStyle, fontWeight: 800, background: '#f0e6d2' }}>{fmt(toplamDv)}</td>
-                      {/* Col 17: SGK Kişi */}
-                      <td style={{ ...tdStyle, fontWeight: 800, background: '#fde8e6' }}>{fmt(toplamSgkKisi)}</td>
-                      {/* Col 18: SGK İşsizlik */}
-                      <td style={{ ...tdStyle, fontWeight: 800, background: '#fde8e6' }}>{fmt(toplamSgkIssiz)}</td>
-                      {/* Col 19: Kesinti Toplamı */}
-                      <td style={{ ...tdStyle, fontWeight: 800, background: '#f0f0f0' }}>{fmt(toplamKesinti)}</td>
-                      {/* Col 20: Net */}
-                      <td style={{ ...tdStyle, fontWeight: 800, background: '#fff3cd', color: '#856404', fontSize: 10 }}>{fmt(toplamNet)}</td>
-                      {/* Col 21: Kısa V. */}
-                      <td style={{ ...tdStyle, fontWeight: 800, background: '#f0e6d2' }}>{fmt(toplamSgkDetayKisa)}</td>
-                      {/* Col 22: Emekli */}
-                      <td style={{ ...tdStyle, fontWeight: 800, background: '#f0e6d2' }}>{fmt(toplamSgkDetayMalul)}</td>
-                      {/* Col 23: Sağlık */}
-                      <td style={{ ...tdStyle, fontWeight: 800, background: '#f0e6d2' }}>{fmt(toplamSgkDetaySaglik)}</td>
-                      {/* Col 24: İşsizlik */}
-                      <td style={{ ...tdStyle, fontWeight: 800, background: '#f0e6d2' }}>{fmt(toplamSgkDetayIssiz)}</td>
-                      {/* Col 25: TOTAL SGK */}
-                      <td style={{ ...tdStyle, fontWeight: 800, background: '#bee5eb' }}>{fmt(toplamSgkDetayToplam)}</td>
-                      {/* Col 26: İmza - boş */}
-                      <td style={{ ...tdStyle, background: '#f0e6d2' }}></td>
-                    </tr>
+                    {([
+                      ['TOPLAM', bordroToplamlari(sortedSatirlar), true],
+                      ["SGK'LI PERSONEL TOPLAMI", sgkGruplari.sgkli, false],
+                      ["SGK'SIZ PERSONEL TOPLAMI", sgkGruplari.sgksiz, false],
+                    ] as const).map(([etiket, t, ana]) => {
+                      const zemin = ana ? '#f0e6d2' : '#fff'
+                      const hucre: React.CSSProperties = { ...tdStyle, fontWeight: 800, background: zemin }
+                      return (
+                        <tr key={etiket} style={{ background: zemin, fontWeight: 800, borderTop: ana ? '2px solid #999' : '1px solid #ccc' }}>
+                          <td colSpan={3} style={{ ...hucre, textAlign: 'left', position: 'sticky', left: 0, zIndex: 1 }}>{etiket}</td>
+                          <td className="no-print" style={{ ...tdStyle, position: 'sticky', left: 295, background: zemin }}></td>
+                          <td className="no-print" style={{ ...tdStyle, position: 'sticky', left: 335, background: zemin }}></td>
+                          <td style={{ ...tdStyle, background: zemin }}></td>
+                          <td style={hucre}>{t.toplamSaat}</td>
+                          <td style={{ ...tdStyle, background: zemin }}></td>
+                          <td style={hucre}>{fmt(t.toplamBrut)}</td>
+                          <td style={{ ...hucre, background: ana ? zemin : '#fbf6ec' }}>{fmt(t.toplamGvMatrah)}</td>
+                          <td style={{ ...tdStyle, background: zemin }}></td>
+                          <td style={hucre}>{fmt(t.toplamGvHesaplanan)}</td>
+                          <td style={hucre}>{fmt(t.toplamGvIstisna)}</td>
+                          <td style={hucre}>{fmt(t.toplamGv)}</td>
+                          <td style={hucre}>{fmt(t.toplamDvHesaplanan)}</td>
+                          <td style={hucre}>{fmt(t.toplamDvIstisna)}</td>
+                          <td style={hucre}>{fmt(t.toplamDv)}</td>
+                          <td style={{ ...hucre, background: ana ? '#fde8e6' : zemin }}>{fmt(t.toplamSgkKisi)}</td>
+                          <td style={{ ...hucre, background: ana ? '#fde8e6' : zemin }}>{fmt(t.toplamSgkIssiz)}</td>
+                          <td style={{ ...hucre, background: ana ? '#f0f0f0' : zemin }}>{fmt(t.toplamKesinti)}</td>
+                          <td style={{ ...hucre, background: ana ? '#fff3cd' : zemin, color: '#856404', fontSize: ana ? 10 : 9 }}>{fmt(t.toplamNet)}</td>
+                          <td style={hucre}>{fmt(t.toplamSgkDetayKisa)}</td>
+                          <td style={hucre}>{fmt(t.toplamSgkDetayMalul)}</td>
+                          <td style={hucre}>{fmt(t.toplamSgkDetaySaglik)}</td>
+                          <td style={hucre}>{fmt(t.toplamSgkDetayIssiz)}</td>
+                          <td style={{ ...hucre, background: ana ? '#bee5eb' : zemin }}>{fmt(t.toplamSgkDetayToplam)}</td>
+                          <td style={{ ...tdStyle, background: zemin }}></td>
+                        </tr>
+                      )
+                    })}
                   </tfoot>
                 </table>
               </div>

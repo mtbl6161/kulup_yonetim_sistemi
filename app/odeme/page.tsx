@@ -193,7 +193,7 @@ export default function OdemePage() {
     if (hErr2) console.error('Hesap hareketi (gider) eklenemedi:', hErr2.message)
 
     setSaving(false)
-    if (ogr) logIslem({ islem: 'ekle', tablo: 'tahsilat', kayit_id: tahNew?.id, aciklama: `${ogr.ad} ${ogr.soyad} için ödeme kaydedildi (${parseFloat(tutar).toLocaleString('tr-TR')} ₺)` })
+    if (ogr) logIslem({ islem: 'ekle', tablo: 'tahsilat', kayit_id: tahNew?.id, aciklama: `Öğrenci #${ogr.id} için ödeme kaydedildi (${parseFloat(tutar).toLocaleString('tr-TR')} ₺)` })
     setMsg('✅ Ödeme kaydedildi!')
     setTimeout(() => setMsg(''), 2500)
     setTutar(''); setAciklama(''); setDekont('')
@@ -341,19 +341,21 @@ export default function OdemePage() {
 
       // 4. Gider hareketini ve Giderler tablosundaki karşılığını sil (Dağıtım dengesi için)
       // Önce giderler tablosundan bul ve sil (aciklama ve tutar eşleşmesiyle)
-      const { data: gid } = await supabase.from('giderler')
-        .select('id')
-        .in('aciklama', [tag, tagToplu])
+      // Açıklama veritabanında şifreli: adaylar tutar ve tarihle çekilip açıklama tarayıcıda karşılaştırılır
+      const { data: gidAday } = await supabase.from('giderler')
+        .select('id, aciklama')
         .eq('tutar', tahs.tutar)
         .eq('tarih', tahs.tarih)
-        .maybeSingle()
+      const gid = (gidAday || []).find((g: { aciklama: string | null }) => g.aciklama === tag || g.aciklama === tagToplu)
 
       if (gid) {
         await supabase.from('giderler').delete().eq('id', gid.id)
         await supabase.from('hesap_hareketleri').delete().eq('kaynak', 'giderler').eq('kaynak_id', gid.id)
       } else {
         // Giderler tablosunda yoksa bile hesap_hareketleri'nden açıklamaya göre temizle (fallback)
-        await supabase.from('hesap_hareketleri').delete().in('aciklama', [tag, tagToplu]).eq('tur', 'gider')
+        const { data: hh } = await supabase.from('hesap_hareketleri').select('id, aciklama').eq('tur', 'gider').eq('tutar', tahs.tutar)
+        const silinecek = (hh || []).filter((h: { aciklama: string | null }) => h.aciklama === tag || h.aciklama === tagToplu).map((h: { id: number }) => h.id)
+        if (silinecek.length) await supabase.from('hesap_hareketleri').delete().in('id', silinecek)
       }
       
       setMsg('✅ Ödeme ve tüm dağıtım kayıtları başarıyla silindi.')

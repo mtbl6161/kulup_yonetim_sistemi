@@ -136,6 +136,14 @@ export interface Ogrenci {
   anne_tel?: string
   veli_ad?: string          // Yeni alan
   veli_eposta?: string | null // migration_ogrenci_veli_eposta.sql — döküm e-postası
+  // migration_ogrenci_veli_bilgileri_ise_giris.sql
+  baba_adi?: string | null
+  baba_tel?: string | null
+  anne_tc?: string | null
+  baba_tc?: string | null
+  anne_meslek?: string | null
+  baba_meslek?: string | null
+  kayit_tarihi?: string | null  // YYYY-MM-DD
   ucretsiz_mi: boolean
   ucretsiz_nedeni?: string
   gunluk_saat?: number      // Bireysel saat kısıtı
@@ -169,6 +177,8 @@ export interface Personel {
   koordinator_id?: number | null // migration ile eklendi
   is_retired?: boolean      // migration ile eklendi
   email?: string            // migration ile eklendi
+  ise_giris_tarihi?: string | null // YYYY-MM-DD — migration_ogrenci_veli_bilgileri_ise_giris.sql; SGK gün hesabı
+  isten_cikis_tarihi?: string | null // YYYY-MM-DD — aynı migration; çıkış ayında günler çıkış gününe kadar sayılır
   created_at?: string
   okul_id?: number
 }

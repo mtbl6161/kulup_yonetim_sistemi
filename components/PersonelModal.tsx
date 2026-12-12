@@ -99,6 +99,10 @@ export default function PersonelModal({ editItem, ayarlar, profilOkulId, onClose
     if (!form.personel_turu) { setMsg('❌ Personel Türü zorunlu!'); return }
     if (form.sgk_li === undefined || form.sgk_li === null) { setMsg('❌ SGK\'lı mı? seçimi zorunlu!'); return }
     if (form.is_retired === undefined || form.is_retired === null) { setMsg('❌ Emekli mi? seçimi zorunlu!'); return }
+    if (form.ise_giris_tarihi && form.isten_cikis_tarihi && form.isten_cikis_tarihi === form.ise_giris_tarihi) {
+      setMsg('❌ İşe giriş ve işten çıkış tarihi aynı gün olamaz.'); return
+    }
+    if (form.sgk_li && !form.ise_giris_tarihi) { setMsg('❌ SGK\'lı personelde İşe Giriş Tarihi zorunlu (SGK gün hesabında kullanılır).'); return }
     if (form.vergi_istisnasi === undefined || form.vergi_istisnasi === null) { setMsg('❌ Vergi İstisnası seçimi zorunlu!'); return }
     if (form.vergi_istisnasi && form.vergi_istisna_tipi === 'tutar' && !(Number(form.istisna_gv_tutari || 0) > 0) && !(Number(form.istisna_dv_tutari || 0) > 0)) {
       setMsg('❌ Belirli tutar seçildiğinde en az bir istisna tutarı girilmelidir!'); return
@@ -170,6 +174,8 @@ Yine de bağlansın mı?`,
       gorev: form.gorev || 'Öğretmen',
       koordinator_id: form.koordinator_id || null,
       yillik_matrah: matrah,
+      ise_giris_tarihi: form.ise_giris_tarihi || null,
+      isten_cikis_tarihi: form.isten_cikis_tarihi || null,
       okul_id: okulId
     }
 
@@ -182,6 +188,10 @@ Yine de bağlansın mı?`,
 
     setSaving(false)
     if (error) {
+      if (error.message.includes('ise_giris_tarihi') || error.message.includes('isten_cikis_tarihi')) {
+        setMsg('❌ İşe giriş / çıkış tarihi kaydedilemedi: veritabanı güncellemesi gerekli (supabase/migration_ogrenci_veli_bilgileri_ise_giris.sql).')
+        return
+      }
       setMsg(error.code === '23505' && error.message.includes('tc')
         ? '❌ Bu T.C. Kimlik No zaten kayıtlı. Aynı kişiyi ikinci görevle eklemek için veritabanı güncellemesi (migration_personel_tc_gorev_unique.sql) gerekli.'
         : '❌ Hata: ' + error.message)
@@ -191,7 +201,7 @@ Yine de bağlansın mı?`,
     logIslem({ 
       islem: editItem ? 'guncelle' : 'ekle', 
       tablo: 'personel', 
-      aciklama: editItem ? `${data.ad} güncellendi` : `${data.ad} eklendi` 
+      aciklama: editItem ? `Personel #${editItem.id} güncellendi` : `Yeni personel eklendi (${data.gorev})` 
     })
     
     onSaved()
@@ -315,6 +325,26 @@ Yine de bağlansın mı?`,
                 <option value="evet">Evet</option>
               </select>
             </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 20 }}>
+            <div>
+              <label htmlFor="per-ise-giris" className="form-label" style={{ fontWeight: 600, display: 'block', marginBottom: 6 }}>
+                İşe Giriş Tarihi {form.sgk_li && <span style={{ color: 'var(--danger)' }}>*</span>}
+              </label>
+              <input id="per-ise-giris" type="date" className="form-input" style={{ width: '100%' }} value={form.ise_giris_tarihi || ''} onChange={e => setF('ise_giris_tarihi', e.target.value || null)} />
+            </div>
+            <div>
+              <label htmlFor="per-isten-cikis" className="form-label" style={{ fontWeight: 600, display: 'block', marginBottom: 6 }}>İşten Çıkış Tarihi</label>
+              <input id="per-isten-cikis" type="date" className="form-input" style={{ width: '100%' }} value={form.isten_cikis_tarihi || ''} onChange={e => setF('isten_cikis_tarihi', e.target.value || null)} />
+            </div>
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--text3)', lineHeight: 1.5, marginTop: -10, marginBottom: 20 }}>
+            SGK gün hesabı bu tarihlerden yapılır: giriş ayında günler giriş gününden, çıkış ayında çıkış gününe kadar sayılır.
+            Personel ayrılıp yeniden girdiyse (ör. 30 Kasım çıkış, 2 Aralık emekli olarak giriş) iki tarihi de yazın; çıkış tarihi önceki ayın hesabında kalır.
+            {form.isten_cikis_tarihi && form.aktif !== false && form.isten_cikis_tarihi < new Date().toISOString().slice(0, 10) && (!form.ise_giris_tarihi || form.ise_giris_tarihi < form.isten_cikis_tarihi) && (
+              <div style={{ color: 'var(--warn-dark, #92400e)', marginTop: 4 }}>Çıkış tarihi geçmiş; personel ayrıldıysa listeden &quot;ayrıldı&quot; olarak işaretlemeyi unutmayın.</div>
+            )}
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 20 }}>

@@ -70,7 +70,7 @@ function PersonelIc() {
       .eq('id', id)
 
     if (!error) {
-      if (silinen) logIslem({ islem: 'sil', tablo: 'personel', kayit_id: id, aciklama: `${silinen.ad} arşive kaldırıldı` })
+      if (silinen) logIslem({ islem: 'sil', tablo: 'personel', kayit_id: id, aciklama: `Personel #${id} arşive kaldırıldı` })
       load()
       return
     }
@@ -87,7 +87,7 @@ function PersonelIc() {
       .eq('id', id)
 
     if (!error) {
-      if (geriYuklenen) logIslem({ islem: 'guncelle', tablo: 'personel', kayit_id: id, aciklama: `${geriYuklenen.ad} arşivden geri yüklendi` })
+      if (geriYuklenen) logIslem({ islem: 'guncelle', tablo: 'personel', kayit_id: id, aciklama: `Personel #${id} arşivden geri yüklendi` })
       load()
       setMsg('✅ Personel başarıyla geri yüklendi.')
       setTimeout(() => setMsg(''), 3000)

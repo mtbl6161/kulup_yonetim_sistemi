@@ -13,7 +13,7 @@ import { useYukleme } from '@/lib/useYukleme'
 import { useAuth } from '@/lib/AuthContext'
 import { EKSIK_GUN_NEDENLERI, eksikGunAdi } from '@/lib/sgkEksikGun'
 import type { EksikGunKaydi } from '@/lib/sgkEksikGun'
-import { adSoyadAyir, latin5Kodla, muhsgkEksikleri, muhsgkOzet, muhsgkXml, muhtasaraGirer, sgkGunleri, MUHSGK_VARSAYILAN, MUHSGK_SURUM, type MuhsgkBilgileri, type MuhsgkSatir } from '@/lib/muhsgk'
+import { adSoyadAyir, kartGunu, latin5Kodla, muhsgkEksikleri, muhsgkOzet, muhsgkXml, muhtasaraGirer, sgkGunleri, MUHSGK_VARSAYILAN, MUHSGK_SURUM, type MuhsgkBilgileri, type MuhsgkSatir } from '@/lib/muhsgk'
 import { pdfHazirla, pdfBaslik, pdfTablo, pdfImza, pdfSonY, pdfAc } from '@/lib/pdf'
 
 // Sorgu personel(*) ile birleştirir; her bordro satırının personeli vardır
@@ -72,7 +72,13 @@ export default function MuhasebePage() {
       const g = ilkGun[b.personel_id] ?? kulupIlkGun
       oneri[b.personel_id] = g && g > 1 ? g : null
     }
-    setIseGiris({ ...oneri, ...(yerelOku<Record<number, number | null>>(girisAnahtari(okul?.id, activeYear, activeMonth)) || {}) })
+    // Personel kartında işe giriş tarihi varsa o geçerlidir (ayrılıp yeniden girenlerde de doğru gün sayılır)
+    const kart: Record<number, number | null> = {}
+    for (const b of (bordro || []) as MuhasebeSatir[]) {
+      const g = kartGunu(b.personel?.ise_giris_tarihi, activeYear, activeMonth)
+      if (g !== undefined) kart[b.personel_id] = g
+    }
+    setIseGiris({ ...oneri, ...(yerelOku<Record<number, number | null>>(girisAnahtari(okul?.id, activeYear, activeMonth)) || {}), ...kart })
 
     setBilgiler({ ...MUHSGK_VARSAYILAN, ...(ayar?.muhsgk_bilgileri || {}) })
     setSettings(ayar)
@@ -144,8 +150,12 @@ export default function MuhasebePage() {
   const totalGV = ozet.ucretSgk.kesinti + ozet.ucretDiger.kesinti
   const totalDV = ozet.damga.kesinti
 
+  // Bu ay işten çıkanlar: personel kartındaki çıkış tarihinden (günler çıkış gününe kadar sayılır)
+  const istenCikis: Record<number, number | null> = Object.fromEntries(
+    payrollData.map(b => [b.personel_id, kartGunu(b.personel?.isten_cikis_tarihi, activeYear, activeMonth) ?? null]))
+
   const xmlGirdi = settings ? {
-    ayarlar: settings, bilgiler, satirlar: payrollData, yil: activeYear, ay: activeMonth, iseGiris,
+    ayarlar: settings, bilgiler, satirlar: payrollData, yil: activeYear, ay: activeMonth, iseGiris, istenCikis,
     eksikNedenleri: Object.fromEntries(Object.entries(eksikler || {}).map(([k, v]) => [k, v.kod])),
   } : null
 
@@ -273,7 +283,7 @@ export default function MuhasebePage() {
             {eksikler === null ? (
               <div className="alert alert-warn" style={{ margin: 16 }}>Eksik gün nedenleri kaydedilemiyor: veritabanında <strong>sgk_eksik_gun</strong> tablosu yok. supabase/migration_sgk_eksik_gun.sql dosyasını Supabase SQL Editor&apos;da çalıştırın.</div>
             ) : (
-              <p style={{ margin: 0, padding: '10px 16px', fontSize: 12, color: 'var(--text2)', borderBottom: '1px solid var(--border)' }}>SGK ayı 30 gün sayar; personel ay içinde işe girdiyse ay giriş gününden başlar. Önceki ay bordrosu olmayanlar için giriş günü ilk puantaj gününden önerilir, gerekirse düzeltin ya da silin. Eksik günü olan herkes için neden seçilmeden XML oluşturulmaz.</p>
+              <p style={{ margin: 0, padding: '10px 16px', fontSize: 12, color: 'var(--text2)', borderBottom: '1px solid var(--border)' }}>SGK ayı 30 gün sayar; personel ay içinde işe girdiyse ay giriş gününden başlar. Giriş günü personel kartındaki işe giriş tarihinden alınır; tarihi girilmemiş ve önceki ay bordrosu olmayanlar için ilk puantaj gününden önerilir, gerekirse düzeltin ya da silin. Bu ay işten çıkanların günleri karttaki çıkış gününe kadar sayılır. Eksik günü olan herkes için neden seçilmeden XML oluşturulmaz.</p>
             )}
             <div style={{ padding: 0, overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
@@ -285,6 +295,7 @@ export default function MuhasebePage() {
                     <th style={{ padding: '12px 16px' }}>Belge</th>
                     <th style={{ padding: '12px 16px', textAlign: 'right' }}>Hak edilen ücret</th>
                     <th style={{ padding: '12px 16px', textAlign: 'center' }}>İşe giriş günü</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'center' }} title="Personel kartındaki işten çıkış tarihinden">Çıkış günü</th>
                     <th style={{ padding: '12px 16px', textAlign: 'center' }}>Gün</th>
                     <th style={{ padding: '12px 16px', textAlign: 'center' }}>Eksik</th>
                     <th style={{ padding: '12px 16px', minWidth: 280 }}>Eksik gün nedeni</th>
@@ -294,7 +305,9 @@ export default function MuhasebePage() {
                 <tbody>
                   {sgkSatirlari.map((b, idx) => {
                     const giris = iseGiris[b.personel_id] ?? null
-                    const { gun, eksik } = sgkGunleri(b.toplam_saat, giris, activeYear, activeMonth)
+                    const kartta = kartGunu(b.personel.ise_giris_tarihi, activeYear, activeMonth) !== undefined
+                    const cikis = istenCikis[b.personel_id] ?? null
+                    const { gun, eksik } = sgkGunleri(b.toplam_saat, giris, activeYear, activeMonth, cikis)
                     const secim = eksikler?.[b.personel_id]
                     const { ad, soyad } = adSoyadAyir(b.personel.ad)
                     return (
@@ -306,9 +319,11 @@ export default function MuhasebePage() {
                         <td style={{ padding: '10px 16px', textAlign: 'right' }}>₺{b.brut.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</td>
                         <td style={{ padding: '6px 16px', textAlign: 'center' }}>
                           <input type="number" min={1} max={31} className="form-input" aria-label={`${b.personel.ad} işe giriş günü`} placeholder="—"
-                            style={{ width: 64, minHeight: 30, fontSize: 12, textAlign: 'center' }}
+                            style={{ width: 64, minHeight: 30, fontSize: 12, textAlign: 'center' }} disabled={kartta}
+                            title={kartta ? `Personel kartındaki işe giriş tarihinden (${b.personel.ise_giris_tarihi?.split('-').reverse().join('.')}). Değiştirmek için Personeller › düzenle.` : 'Bu ay işe girdiyse giriş günü'}
                             value={giris ?? ''} onChange={e => girisDegistir(b.personel_id, e.target.value)} />
                         </td>
+                        <td style={{ padding: '10px 16px', textAlign: 'center' }}>{cikis ?? '—'}</td>
                         <td style={{ padding: '10px 16px', textAlign: 'center' }}>{gun}</td>
                         <td style={{ padding: '10px 16px', textAlign: 'center' }}>{eksik > 0 ? eksik : ''}</td>
                         <td style={{ padding: '6px 16px' }}>

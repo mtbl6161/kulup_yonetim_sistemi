@@ -6,10 +6,10 @@ import ImportModal from '@/components/ImportModal'
 import ConfirmModal from '@/components/ConfirmModal'
 import { supabase } from '@/lib/supabase'
 import { logIslem } from '@/lib/audit'
-import { useAuth } from '@/lib/AuthContext'
-import { Ogrenci, Ayarlar, Personel, kulupOgrencisi, Sinif } from '@/lib/types'
-import OgrenciModal from '@/components/OgrenciModal'
-import { Plus, Search, Pencil, Trash2, RotateCcw, FileSpreadsheet, FileText, Files } from 'lucide-react'
+import { Ogrenci, kulupOgrencisi, Sinif } from '@/lib/types'
+import OgrenciKayitFormu from '@/components/OgrenciKayitFormu'
+import SinifListesiModal from '@/components/SinifListesiModal'
+import { Plus, Search, Pencil, Trash2, RotateCcw, FileSpreadsheet, FileText, Files, ListChecks } from 'lucide-react'
 import OgrenciDokumuModal from '@/app/tahsilat-takip/OgrenciDokumuModal'
 import TopluDokumModal from '@/app/tahsilat-takip/TopluDokumModal'
 import { excelIndir, bugunEtiketi } from '@/lib/excel'
@@ -19,13 +19,11 @@ import { EmptyStudents } from '@/components/brand/Illustrations'
 import { useYukleme } from '@/lib/useYukleme'
 
 function OgrencilerIc() {
-  const { profil } = useAuth()
   const searchParams = useSearchParams()
   const targetId = searchParams.get('id')
 
   const [ogrenciler, setOgrenciler] = useState<Ogrenci[]>([])
   const [tumOgrenciler, setTumOgrenciler] = useState<Ogrenci[]>([]) // mükerrer kontrolü için (okul öğrencileri dahil)
-  const [personel, setPersonel] = useState<Personel[]>([])
   const [siniflar, setSiniflar] = useState<Sinif[]>([])
   const [editItem, setEditItem] = useState<Ogrenci | null>(null)
   const [dokumOgrenci, setDokumOgrenci] = useState<Ogrenci | null>(null)
@@ -37,24 +35,20 @@ function OgrencilerIc() {
   const [loading, setLoading] = useState(true)
   const [msg, setMsg] = useState('')
   const [importAcik, setImportAcik] = useState(false)
-  const [ayarlar, setAyarlar] = useState<Ayarlar | null>(null)
+  const [sinifListesi, setSinifListesi] = useState(false)
   const [listeTuru, setListeTuru] = useState<'aktif' | 'arsiv'>('aktif')
 
   async function load() {
     setLoading(true)
-    const [{ data: ogr }, { data: per }, { data: sin }, { data: ayr }] = await Promise.all([
+    const [{ data: ogr }, { data: sin }] = await Promise.all([
       supabase.from('ogrenciler').select('*').order('soyad'),
-      supabase.from('personel').select('*').order('ad'),
       supabase.from('siniflar').select('*').eq('aktif', true).order('ad'),
-      supabase.from('ayarlar').select('*').single()
     ])
     
     // Okul öğrencileri (ogrenci_turu='okul') Okul > Okul Öğrencileri ekranında yönetilir
     setOgrenciler((ogr || []).filter(kulupOgrencisi))
     setTumOgrenciler(ogr || [])
-    setPersonel((per || []).filter(p => p.aktif !== false))
     setSiniflar(sin || [])
-    setAyarlar(ayr || null)
     setLoading(false)
 
     // URL'den gelen ID varsa modalı aç
@@ -69,29 +63,6 @@ function OgrencilerIc() {
   }
 
   useYukleme(load, [targetId])
-
-  // Hiyerarşik Sıralama ve Filtreleme Mantığı
-  const ogretmenListesi = personel
-    .filter(p => {
-      const g = (p.gorev || '').toLowerCase()
-      // Sadece ilgili rolleri al
-      return g.includes('başkan') || g.includes('öğretmen') || g.includes('usta') || g.includes('koordinatör')
-    })
-    .sort((a, b) => {
-      const getPriority = (gorev: string = '') => {
-        const g = gorev.toLowerCase()
-        if (g.includes('başkan') && !g.includes('yardımcısı')) return 1
-        if (g.includes('yardımcısı') || g.includes('müdür')) return 2
-        if (g.includes('koordinatör')) return 3
-        if (g.includes('öğretmen')) return 4
-        if (g.includes('usta')) return 5
-        return 6
-      }
-      const p1 = getPriority(a.gorev)
-      const p2 = getPriority(b.gorev)
-      if (p1 !== p2) return p1 - p2
-      return (a.ad || '').localeCompare(b.ad || '', 'tr')
-    })
 
   function duzenle(o: Ogrenci) {
     setEditItem(o)
@@ -108,7 +79,7 @@ function OgrencilerIc() {
       .eq('id', id)
 
     if (!error) {
-      if (silinen) logIslem({ islem: 'sil', tablo: 'ogrenciler', kayit_id: id, aciklama: `${silinen.ad} ${silinen.soyad} arşive kaldırıldı` })
+      if (silinen) logIslem({ islem: 'sil', tablo: 'ogrenciler', kayit_id: id, aciklama: `Öğrenci #${id} arşive kaldırıldı` })
       load()
       return
     }
@@ -125,7 +96,7 @@ function OgrencilerIc() {
       .eq('id', id)
 
     if (!error) {
-      if (geriYuklenen) logIslem({ islem: 'guncelle', tablo: 'ogrenciler', kayit_id: id, aciklama: `${geriYuklenen.ad} ${geriYuklenen.soyad} arşivden geri yüklendi` })
+      if (geriYuklenen) logIslem({ islem: 'guncelle', tablo: 'ogrenciler', kayit_id: id, aciklama: `Öğrenci #${id} arşivden geri yüklendi` })
       load()
       setMsg('✅ Öğrenci başarıyla geri yüklendi.')
       setTimeout(() => setMsg(''), 3000)
@@ -160,7 +131,7 @@ function OgrencilerIc() {
 
   return (
     <div>
-      <Topbar title="Öğrenciler" sub="Kayıt ve yönetim" actions={<div style={{ display: 'flex', gap: 8 }}><button className="btn btn-secondary btn-sm" onClick={() => setTopluDokum(true)} title="Öğrencilerin ne ödediği, ne zaman ve nereye ödediği; ödenmemiş kalemleri — tüm öğrenciler ya da sınıf sınıf" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Files size={15} /> Ödeme Dökümleri</button><button className="btn btn-secondary btn-sm" onClick={excelAktar} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><FileSpreadsheet size={15} /> Excel</button></div>} />
+      <Topbar title="Öğrenciler" sub="Kayıt ve yönetim" actions={<div style={{ display: 'flex', gap: 8 }}><button className="btn btn-secondary btn-sm" onClick={() => setTopluDokum(true)} title="Öğrencilerin ne ödediği, ne zaman ve nereye ödediği; ödenmemiş kalemleri — tüm öğrenciler ya da sınıf sınıf" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Files size={15} /> Ödeme Dökümleri</button><button className="btn btn-secondary btn-sm" onClick={() => setSinifListesi(true)} title="Sınıf sınıf öğrenci listesi; hangi bilgilerin (veli, T.C., telefon…) yer alacağını seçin" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><ListChecks size={15} /> Sınıf Listesi</button><button className="btn btn-secondary btn-sm" onClick={excelAktar} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><FileSpreadsheet size={15} /> Excel</button></div>} />
       <div style={{ padding: 28 }}>
         {msg && <div className={`alert ${msg.startsWith('✅') ? 'alert-success' : 'alert-danger'}`} style={{ marginBottom: 20 }}>{msg}</div>}
 
@@ -205,7 +176,7 @@ function OgrencilerIc() {
                 📥 Toplu İçe Aktar
               </button>
               <button className="btn btn-primary btn-sm" onClick={() => setIsModalOpen(true)}>
-                <Plus size={16} /> Yeni Öğrenci Ekle
+                <Plus size={16} /> Yeni Kayıt
               </button>
             </div>
           </div>
@@ -290,19 +261,18 @@ function OgrencilerIc() {
         )
       })()}
 
+      {sinifListesi && <SinifListesiModal ogrenciler={tumOgrenciler} varsayilanTur="kulup" kapat={() => setSinifListesi(false)} />}
+
       {isModalOpen && (
-        <OgrenciModal
+        <OgrenciKayitFormu
           editItem={editItem}
-          ayarlar={ayarlar}
-          profilOkulId={profil?.okul_id}
-          siniflar={siniflar}
-          ogretmenListesi={ogretmenListesi}
-          onClose={modalKapat}
-          onSaved={() => {
+          varsayilanTur="kulup"
+          onKapat={modalKapat}
+          onKaydedildi={mesaj => {
             modalKapat()
             load()
-            setMsg('✅ Öğrenci başarıyla kaydedildi.')
-            setTimeout(() => setMsg(''), 3000)
+            setMsg(mesaj)
+            setTimeout(() => setMsg(''), mesaj.includes('⚠️') ? 12000 : 4000)
           }}
         />
       )}

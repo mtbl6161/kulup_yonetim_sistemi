@@ -1,7 +1,9 @@
 # Kişisel verilerin veritabanında şifrelenmesi — tasarım önerisi
 
-> Durum: **ÖNERİ — onay bekliyor.** Bu belgeye dayanarak henüz hiçbir uygulama kodu ya da veritabanı değişikliği yapılmadı.
-> Karar verilmesi gereken yer: [§5 Öneri](#5-öneri) ve [§7 Açık sorular](#7-açık-sorular-karar-gerekenler).
+> Durum: **UYGULANDI (2026-12-12)** — seçenek (a). Ürün sahibinin kararları: ana anahtar Vercel ortam değişkeninde
+> (`KISISEL_VERI_ANAHTARI`), süper yönetici okul verisini **çözemez**, kurum yetkililerinin adları (müdür, düzenleyen,
+> denetçi, mali müşavir; `profiller`, `denetci_talepleri`, `ayarlar`, `denetim_raporlari`) **şifrelenmez**.
+> Uygulama özeti ve devreye alma sırası: [§8](#8-uygulama-ve-devreye-alma). Aşağıdaki öneri metni tarihçe olarak duruyor.
 
 ## 0. Özet
 
@@ -380,3 +382,41 @@ Her faz ayrı bir PR ve ayrı bir onaydır. Canlı veritabanına dokunan her ad�
 6. **Dolgu:** Ad uzunluğunun sızmaması için 16 baytlık dolgu eklensin mi? (Maliyeti küçük, faydası sınırlı.)
 7. **Zarftaki TC ve e-posta konusu:** Maskeleme veya çıkarma yapılsın mı?
 8. **Storage'daki PDF'ler** için ayrı bir dosya şifreleme işi açılsın mı?
+
+---
+
+## 8. Uygulama ve devreye alma
+
+**Kod**
+- `lib/kisiselVeriKripto.ts`: AES-256-GCM, DEK sarma, kör indeks, kapsam (`KAPSAM`). Değer biçimi §4.2'den biraz farklı:
+  `enc:v1:<okul_id>:<dek_sürümü>:<tablo>.<kolon>:<base64url>` — okul ve kolon açık yazılır ve AAD ile doğrulanır; böylece
+  tarayıcı gömülü select'ler dahil her şifreli değeri tablo bilmeden toplayıp çözdürebilir.
+- `lib/kisiselVeri.server.ts` (`server-only`): okul anahtarı üretme/açma, yetki (okul kullanıcısı kendi okulu, denetçi
+  `denetim_okulu_mu`, süper yönetici hiç), şifreleme, T.C. indeksi. Personel T.C. indeksi platform geneli anahtarla
+  (il içi "başka kulüpte de kayıtlı" kontrolü), öğrencininki okul anahtarıyla.
+- `app/api/kisisel-veri/route.ts`: `durum`, `coz`, `sifrele`, `indeks`. Oran sınırı; denetçinin çözmeleri `audit_log`'a.
+- `lib/kisiselVeriIstemci.ts`: `lib/supabase.ts`'teki gerçek istemciyi sarar (demo sarılmaz). Sayfalar değişmedi:
+  okumada her `enc:v1:` değeri çözülür, yazmada şifreli kolonlar şifrelenir ve `tc_bidx` eklenir, `.eq/.in('tc')` kör
+  indekse çevrilir, şifreli kolona göre `.order` tarayıcıda yapılır, şifreli kolonda başka filtre hata döner.
+- Ad ile filtre yapan iki yer tarayıcıya taşındı (`OgrenciKayitFormu`, `app/odeme` dağıtım kaydı silme).
+  Denetim günlüğüne öğrenci/personel adı yazılmıyor, kayıt numarası yazılıyor.
+- Kapsam: `ogrenciler` (ad, soyad, T.C., anne/baba adı, T.C., telefon, meslek, veli adı ve e-postası, ücretsiz nedeni,
+  öğretmen), `personel` (ad, T.C., IBAN, e-posta, SGK no), `siniflar.ogretmen`, açıklama kolonları (`tahsilat`,
+  `tahsilat_kayitlari`, `tahsilat_taksit_planlari`, `isletme_defteri`, `hesap_hareketleri`, `giderler`).
+- Testler: `lib/kisiselVeri.test.ts`, `lib/kisiselVeri.server.test.ts`.
+
+**Devreye alma sırası** (sıra önemli)
+1. `supabase/migration_kisisel_veri_sifreleme.sql` → Supabase SQL Editor (veriye dokunmaz).
+2. Anahtarı üret, **iki ayrı çevrimdışı yere yedekle**, Vercel'e `KISISEL_VERI_ANAHTARI` olarak ekle (Sensitive, Production) ve yeniden dağıt.
+   Bu andan itibaren yeni yazılan kişisel veri şifreli gider; eski satırlar düz metin okunmaya devam eder.
+3. Hemen ardından `npm run kisisel-veri` (deneme), sonra `npm run kisisel-veri -- --uygula`.
+   Bu adım bitene kadar eski düz metin T.C.'ler kör indeksle bulunamaz (mükerrer uyarısı kaçabilir), bu yüzden 2 ile 3 arası kısa tutulmalı.
+4. `--kontrol` "düz metin kalmadı" deyince `supabase/migration_kisisel_veri_sifreleme_tamamla.sql`
+   (düz metin yazımını engeller, eski T.C. kısıtlarını ve günlükteki adları kaldırır).
+5. Supabase Table Editor'da `ogrenciler` / `personel` açılıp `enc:v1:` görüldüğü doğrulanır. Yedeklerdeki eski düz metin,
+   saklama süresi dolunca kalkar.
+
+**Geri alma:** 4. adımdan önce `--geri-al --uygula` ile veri düz metne döner; ardından ortam değişkeni kaldırılır.
+
+**Kapsam dışı (ayrı iş):** Storage'daki PDF'ler, Resend'e giden e-posta içeriği, kurum yetkililerinin adları.
+

@@ -1,7 +1,7 @@
 // Bordro özeti: personel sıralaması, sütun toplamları ve resmî özet PDF'i (ortak PDF stili).
 import { pdfHazirla, pdfBaslik, pdfTablo, pdfImza, pdfSonY, pdfAc, PDF_RENK } from './pdf'
 import type { CellInput } from './pdf'
-import { AYLAR, fmt, gunSayisi } from './hesaplama'
+import { AYLAR, fmt, gunSayisi, isDenetim } from './hesaplama'
 import type { Ayarlar, BordroSatir } from './types'
 
 /** Yönerge sırası: başkan, koordinatör, öğretmen, usta öğretici, yardımcı, muhasebe, temizlik, denetim; sonra ada göre */
@@ -50,9 +50,21 @@ export function bordroToplamlari(sortedSatirlar: BordroSatir[]) {
   return { toplamBrut, toplamGvMatrah, toplamGvHesaplanan, toplamGvIstisna, toplamGv, toplamDvHesaplanan, toplamDvIstisna, toplamDv, toplamSgkKisi, toplamSgkIssiz, toplamKesinti, toplamNet, toplamSgkIsv, toplamSaat, toplamSgkDetayKisa, toplamSgkDetayMalul, toplamSgkDetaySaglik, toplamSgkDetayIssiz, toplamSgkDetayToplam }
 }
 
+/** Bordroda gösterilen satırlar: denetim payı (Milli Eğitim'e ödenir, ücret değildir) bordro tablosunda yer almaz */
+export function bordroGorunenSatirlar(satirlar: BordroSatir[]): BordroSatir[] {
+  return bordroSirala(satirlar).filter(s => !isDenetim(s.personel.gorev))
+}
+
+/** SGK'lı ve SGK'sız personelin ayrı toplamları (GV matrahı muhtasarda 012 / 018 olarak ayrı bildirilir) */
+export function sgkGrupToplamlari(satirlar: BordroSatir[]) {
+  return {
+    sgkli: bordroToplamlari(satirlar.filter(s => s.personel.sgk_li)),
+    sgksiz: bordroToplamlari(satirlar.filter(s => !s.personel.sgk_li)),
+  }
+}
+
 export async function bordroOzetPdf({ satirlar: sortedSatirlar, ayarlar, ay, yil }: { satirlar: BordroSatir[]; ayarlar: Ayarlar | null; ay: number; yil: number }) {
   const sonGun = gunSayisi(yil, ay)
-  const { toplamBrut, toplamGvMatrah, toplamGvHesaplanan, toplamGvIstisna, toplamGv, toplamDvHesaplanan, toplamDvIstisna, toplamDv, toplamSgkKisi, toplamSgkIssiz, toplamKesinti, toplamNet, toplamSaat, toplamSgkDetayKisa, toplamSgkDetayMalul, toplamSgkDetaySaglik, toplamSgkDetayIssiz, toplamSgkDetayToplam } = bordroToplamlari(sortedSatirlar)
   const { pdf, autoTable } = await pdfHazirla('landscape')
   const M = 5 // geniş tablo (287 mm) için dar kenar
 
@@ -139,32 +151,30 @@ export async function bordroOzetPdf({ satirlar: sortedSatirlar, ayarlar, ay, yil
     '',  // İmza
   ])
 
-  // ── Toplam satırı ─────────────────────────────────────────────────────
-  const foot = [[
-    { content: 'TOPLAM', colSpan: 3, styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'left' } },
-    { content: '',                   styles: { fillColor: C.totRow } }, 
-    { content: String(toplamSaat),   styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'center' } },
-    { content: '',                   styles: { fillColor: C.totRow } }, 
-    { content: fmt(toplamBrut),      styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'right' } },
-    { content: fmt(toplamGvMatrah),  styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'right' } },
-    { content: '',                   styles: { fillColor: C.totRow } }, 
-    { content: fmt(toplamGvHesaplanan),  styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'right' } },
-    { content: fmt(toplamGvIstisna),     styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'right' } },
-    { content: fmt(toplamGv),            styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'right' } },
-    { content: fmt(toplamDvHesaplanan),  styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'right' } },
-    { content: fmt(toplamDvIstisna),     styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'right' } },
-    { content: fmt(toplamDv),            styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'right' } },
-    { content: fmt(toplamSgkKisi),       styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'right' } },
-    { content: fmt(toplamSgkIssiz),      styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'right' } },
-    { content: fmt(toplamKesinti),       styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'right' } },
-    { content: fmt(toplamNet),           styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'right' } },
-    { content: fmt(toplamSgkDetayKisa),    styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'right' } },
-    { content: fmt(toplamSgkDetayMalul),   styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'right' } },
-    { content: fmt(toplamSgkDetaySaglik),  styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'right' } },
-    { content: fmt(toplamSgkDetayIssiz),   styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'right' } },
-    { content: fmt(toplamSgkDetayToplam),  styles: { fontStyle: 'bold', fillColor: C.totRow, textColor: [0,0,0], halign: 'right' } },
-    { content: '',                         styles: { fillColor: C.totRow } },
-  ] as CellInput[]]
+  // ── Toplam satırları: genel toplam, ardından SGK'lı ve SGK'sız personelin ayrı toplamları ──
+  const toplamSatiri = (etiket: string, t: ReturnType<typeof bordroToplamlari>, zemin: [number, number, number]) => {
+    const kalin = (v: string) => ({ content: v, styles: { fontStyle: 'bold', fillColor: zemin, textColor: [0,0,0], halign: 'right' } })
+    const bos = { content: '', styles: { fillColor: zemin } }
+    return [
+      { content: etiket, colSpan: 3, styles: { fontStyle: 'bold', fillColor: zemin, textColor: [0,0,0], halign: 'left' } },
+      bos,
+      { content: String(t.toplamSaat), styles: { fontStyle: 'bold', fillColor: zemin, textColor: [0,0,0], halign: 'center' } },
+      bos,
+      kalin(fmt(t.toplamBrut)), kalin(fmt(t.toplamGvMatrah)), bos,
+      kalin(fmt(t.toplamGvHesaplanan)), kalin(fmt(t.toplamGvIstisna)), kalin(fmt(t.toplamGv)),
+      kalin(fmt(t.toplamDvHesaplanan)), kalin(fmt(t.toplamDvIstisna)), kalin(fmt(t.toplamDv)),
+      kalin(fmt(t.toplamSgkKisi)), kalin(fmt(t.toplamSgkIssiz)), kalin(fmt(t.toplamKesinti)), kalin(fmt(t.toplamNet)),
+      kalin(fmt(t.toplamSgkDetayKisa)), kalin(fmt(t.toplamSgkDetayMalul)), kalin(fmt(t.toplamSgkDetaySaglik)),
+      kalin(fmt(t.toplamSgkDetayIssiz)), kalin(fmt(t.toplamSgkDetayToplam)),
+      bos,
+    ] as CellInput[]
+  }
+  const { sgkli, sgksiz } = sgkGrupToplamlari(sortedSatirlar)
+  const foot = [
+    toplamSatiri('TOPLAM', bordroToplamlari(sortedSatirlar), C.totRow),
+    toplamSatiri("SGK'LI PERSONEL TOPLAMI", sgkli, [255, 255, 255]),
+    toplamSatiri("SGK'SIZ PERSONEL TOPLAMI", sgksiz, [255, 255, 255]),
+  ]
 
   // ── autoTable ──────────────────────────────────────────────────────────
   autoTable(pdf, pdfTablo({

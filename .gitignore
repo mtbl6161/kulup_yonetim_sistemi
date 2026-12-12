@@ -62,3 +62,4 @@ tmp/
 scripts/*
 !scripts/marka-uret.ts
 !scripts/create-admin.mjs
+!scripts/kisisel-veri-sifrele.mts

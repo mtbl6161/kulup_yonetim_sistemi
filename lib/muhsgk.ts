@@ -91,12 +91,30 @@ export function unvanAyir(unvan: string) {
   return { soyadi: u.slice(0, 30), adi: u.slice(30) }
 }
 
-/** SGK gün hesabı: işe giriş bu aydaysa ay o günden başlar; eksik gün kalan günlerden düşülür */
-export function sgkGunleri(toplamSaat: number, iseGirisGun: number | null, yil: number, ay: number) {
+/**
+ * SGK gün hesabı: işe giriş bu aydaysa ay o günden başlar, işten çıkış bu aydaysa o günde biter
+ * (31 çeken ayın son günü çıkan tam ay, 30 gün sayılır); eksik gün kalan günlerden düşülür.
+ */
+export function sgkGunleri(toplamSaat: number, iseGirisGun: number | null, yil: number, ay: number, istenCikisGun: number | null = null) {
   const ayGun = new Date(yil, ay, 0).getDate()
-  const kalan = iseGirisGun ? Math.max(1, Math.min(30, ayGun - iseGirisGun + 1)) : 30
+  // Çıkış girişten önceyse önceki çalışma dönemine aittir (aynı ay içinde ayrılıp yeniden giriş): yok sayılır
+  const cikis = istenCikisGun && !(iseGirisGun && istenCikisGun < iseGirisGun) ? istenCikisGun : null
+  const bitis = cikis && cikis < ayGun ? cikis : ayGun
+  const sinirli = !!iseGirisGun || bitis < ayGun
+  const kalan = sinirli ? Math.max(1, Math.min(30, bitis - (iseGirisGun || 1) + 1)) : 30
   const gun = Math.min(kalan, primGunu(toplamSaat))
-  return { gun, eksik: iseGirisGun ? Math.max(0, kalan - gun) : eksikGunSayisi(gun, ayGun) }
+  return { gun, eksik: sinirli ? Math.max(0, kalan - gun) : eksikGunSayisi(gun, ayGun) }
+}
+
+/**
+ * Personel kartındaki tarihin (işe giriş ya da işten çıkış) bu aya düşen günü.
+ * Tarih bu aydaysa gün; başka aydaysa bu ay giriş/çıkış yok: null.
+ * Tarih girilmemişse undefined: çağıran tahmine (ilk puantaj günü) başvurur.
+ */
+export function kartGunu(iseGirisTarihi: string | null | undefined, yil: number, ay: number): number | null | undefined {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iseGirisTarihi || '')
+  if (!m) return undefined
+  return Number(m[1]) === yil && Number(m[2]) === ay ? Number(m[3]) : null
 }
 
 export interface MuhsgkGirdi {
@@ -109,6 +127,8 @@ export interface MuhsgkGirdi {
   eksikNedenleri: Record<number, string | undefined>
   /** personel_id → bu ay işe giriş günü (yoksa null) */
   iseGiris: Record<number, number | null | undefined>
+  /** personel_id → bu ay işten çıkış günü (yoksa null / tanımsız) */
+  istenCikis?: Record<number, number | null | undefined>
 }
 
 export interface MuhsgkOzet {
@@ -150,7 +170,7 @@ export function muhsgkEksikleri(g: MuhsgkGirdi): string[] {
   for (const b of sgkli) {
     if (!/^\d{11}$/.test(b.personel.tc || '')) e.push(`${b.personel.ad}: T.C. kimlik no eksik`)
     if (!b.personel.meslek_kodu) e.push(`${b.personel.ad}: meslek kodu eksik`)
-    const { eksik } = sgkGunleri(b.toplam_saat, g.iseGiris[b.personel_id] ?? null, g.yil, g.ay)
+    const { eksik } = sgkGunleri(b.toplam_saat, g.iseGiris[b.personel_id] ?? null, g.yil, g.ay, g.istenCikis?.[b.personel_id] ?? null)
     if (eksik > 0 && !g.eksikNedenleri[b.personel_id]) e.push(`${b.personel.ad}: eksik gün nedeni seçilmemiş`)
   }
   return e
@@ -191,7 +211,7 @@ export function muhsgkXml(g: MuhsgkGirdi): string {
   const sigortalilar = sgkli.map(s => {
     const p = s.personel
     const giris = g.iseGiris[s.personel_id] ?? null
-    const { gun, eksik } = sgkGunleri(s.toplam_saat, giris, yil, ay)
+    const { gun, eksik } = sgkGunleri(s.toplam_saat, giris, yil, ay, g.istenCikis?.[s.personel_id] ?? null)
     const { ad, soyad } = adSoyadAyir(p.ad)
     const emekli = !!p.is_retired
     const gvIstisna = s.gv_istisna_tutari || 0

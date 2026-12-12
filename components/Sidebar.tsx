@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { AYLAR } from '@/lib/hesaplama'
 import { useAy } from '@/lib/AyContext'
 import { useAuth } from '@/lib/AuthContext'
-import { LogOut, User, LayoutDashboard, Users, Calendar, BookOpen, Clock, BarChart3, Wallet, Landmark, TrendingUp, FileText, Settings, GraduationCap, School, ChevronDown, ClipboardList, Activity, Calculator, Globe, BookText, FolderCheck, Search, ChevronsLeft, X, Handshake } from 'lucide-react'
+import { LogOut, User, LayoutDashboard, Users, Calendar, BookOpen, Clock, BarChart3, Wallet, Landmark, TrendingUp, FileText, Settings, GraduationCap, School, ChevronDown, ClipboardList, Activity, Calculator, Globe, BookText, FolderCheck, Search, ChevronsLeft, X, Handshake, UserPlus } from 'lucide-react'
 import Logo, { BrandMark } from '@/components/brand/Logo'
 import { useDegisince } from '@/lib/useDegisince'
 import { useYukleme } from '@/lib/useYukleme'
@@ -22,6 +22,7 @@ const NAV: { baslik: string; id: string; alan?: Alan; adminOnly?: boolean; super
     alan: 'kulup',
     adminOnly: true,
     items: [
+      { href: '/yeni-kayit', label: 'Yeni Kayıt', sub: 'Kulüp ya da okul öğrencisi kaydı', tags: 'yeni, ekle, kayıt, öğrenci kaydı, veli, anne, baba', icon: <UserPlus size={17} /> },
       { href: '/ogrenciler', label: 'Öğrenciler', sub: 'Kayıt, tahsilat ve sınıf atamaları', tags: 'yeni, ekle, kayıt, para, öğrenci listesi', icon: <GraduationCap size={17} /> },
       { href: '/personel', label: 'Personeller', sub: 'Maaş, görev ve iletişim bilgileri', tags: 'yeni, ekle, hoca, çalışan, personel listesi', icon: <Users size={17} /> },
       { href: '/siniflar', label: 'Sınıflar', sub: 'Şubeleri ve kontenjanları yönetin', tags: 'yeni, ekle, sınıf, sınıf tanımları, şube', icon: <School size={17} /> },
@@ -85,6 +86,7 @@ const NAV: { baslik: string; id: string; alan?: Alan; adminOnly?: boolean; super
     alan: 'okul',
     adminOnly: true,
     items: [
+      { href: '/yeni-kayit', label: 'Yeni Kayıt', sub: 'Kulüp ya da okul öğrencisi kaydı', tags: 'yeni, ekle, kayıt, öğrenci kaydı, veli, anne, baba', icon: <UserPlus size={17} /> },
       { href: '/okul-ogrenciler', label: 'Okul Öğrencileri', sub: 'Kulübe kayıtlı olmayan okul öğrencileri', tags: 'okul, öğrenci, kayıt, ekle, liste, sınıf', icon: <GraduationCap size={17} /> },
       { href: '/tahsilat-takip', label: 'Tahsilat Takip', sub: 'Okul, kulüp, kırtasiye ve etkinlik tahsilatları', tags: 'tahsilat, kategori, kırtasiye, etkinlik, okul, kulüp, borç, ödedi', icon: <ClipboardList size={17} /> },
       { href: '/isletme-defteri', label: 'İşletme Defteri', sub: 'Yasal gelir-gider defteri ve banka hareketleri', tags: 'işletme, defter, gelir, gider, kapak, banka, ekstre, resmi, devir', icon: <BookText size={17} /> },
@@ -146,8 +148,10 @@ export default function Sidebar({ collapsed, setCollapsed, mobilAcik = false, on
 
   // Açılan sayfa başka alana aitse o alana geç
   useDegisince(pathname, () => {
-    const bolum = NAV.find(s => s.items.some(i => i.href === pathname))
-    if (bolum?.alan) setAlan(bolum.alan)
+    // Sayfa birden fazla sekmede varsa (Yeni Kayıt) seçili sekmede kalınır
+    const bolumler = NAV.filter(s => s.items.some(i => i.href === pathname))
+    if (bolumler.some(b => !b.alan || b.alan === alan)) return
+    if (bolumler[0]?.alan) setAlan(bolumler[0].alan)
   })
 
   useEffect(() => { if (aramaAcik) aramaRef.current?.focus() }, [aramaAcik])
@@ -203,6 +207,7 @@ export default function Sidebar({ collapsed, setCollapsed, mobilAcik = false, on
   }
 
   // Görünür bölümler: arama varken tüm alanlarda, yoksa seçili sekmede
+  const gosterilen = new Set<string>() // aramada birden çok sekmedeki sayfa (Yeni Kayıt) bir kez çıkar
   const bolumler = NAV.map(section => {
     if (section.superAdminOnly && !isSuperAdmin) return null
     if (section.adminOnly && isSuperAdmin) return null
@@ -210,7 +215,10 @@ export default function Sidebar({ collapsed, setCollapsed, mobilAcik = false, on
     if (!q && section.alan && section.alan !== alan) return null
     const items = section.items.filter(item => {
       if (!q) return true
-      return (item.label + item.sub + (item.tags || '')).toLowerCase().includes(q)
+      if (gosterilen.has(item.href)) return false
+      const uyar = (item.label + item.sub + (item.tags || '')).toLowerCase().includes(q)
+      if (uyar) gosterilen.add(item.href)
+      return uyar
     })
     return items.length ? { ...section, items } : null
   }).filter(Boolean) as typeof NAV

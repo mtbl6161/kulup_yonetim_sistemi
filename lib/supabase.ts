@@ -1,6 +1,7 @@
 import { createBrowserClient } from '@supabase/ssr'
 import { tarayicidaDemoMu } from './demo/mod'
 import { demoAgKorumasiKur, demoFetch, demoIstemcisiOlustur } from './demo/istemci'
+import { sifreliIstemci } from './kisiselVeriIstemci'
 
 // ── Sessiz hata ağı ──────────────────────────────────────────────
 // Sayfaların bir kısmı Supabase'in döndürdüğü `error` alanını okumuyor; kayıt başarısız
@@ -61,6 +62,7 @@ const gercekIstemci = () => createBrowserClient(
 const demoModu = tarayicidaDemoMu()
 if (demoModu) demoAgKorumasiKur()
 
+// Gerçek istemci kişisel veri şifrelemesiyle sarılır (lib/kisiselVeriIstemci.ts); demo verisi zaten tarayıcıda ve kurgusal
 export const supabase: ReturnType<typeof gercekIstemci> = demoModu
   ? (demoIstemcisiOlustur(izliFetchOlustur(() => demoFetch)) as unknown as ReturnType<typeof gercekIstemci>)
-  : gercekIstemci()
+  : sifreliIstemci(gercekIstemci())
