@@ -1,6 +1,6 @@
 -- ============================================================
 -- KİŞİSEL VERİ ŞİFRELEME — TAMAMLAMA (yalnızca doldurma betiği bittikten SONRA)
--- scripts/kisisel-veri-sifrele.mts --kontrol "düz metin kalmadı" dedikten sonra çalıştırın.
+-- npm run kisisel-veri:kontrol "düz metin kalmadı" dedikten sonra çalıştırın.
 -- 1) Bundan sonra bu kolonlara düz metin yazılamaz (CHECK).
 -- 2) Eski düz metin T.C. kısıtları kaldırılır (benzersizlik tc_bidx ile).
 -- 3) Denetim günlüğündeki eski kayıtlardan öğrenci / personel adları silinir.

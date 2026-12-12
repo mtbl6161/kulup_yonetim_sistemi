@@ -409,14 +409,14 @@ Her faz ayrı bir PR ve ayrı bir onaydır. Canlı veritabanına dokunan her ad�
 1. `supabase/migration_kisisel_veri_sifreleme.sql` → Supabase SQL Editor (veriye dokunmaz).
 2. Anahtarı üret, **iki ayrı çevrimdışı yere yedekle**, Vercel'e `KISISEL_VERI_ANAHTARI` olarak ekle (Sensitive, Production) ve yeniden dağıt.
    Bu andan itibaren yeni yazılan kişisel veri şifreli gider; eski satırlar düz metin okunmaya devam eder.
-3. Hemen ardından `npm run kisisel-veri` (deneme), sonra `npm run kisisel-veri -- --uygula`.
+3. Hemen ardından `npm run kisisel-veri` (deneme), sonra `npm run kisisel-veri:uygula`.
    Bu adım bitene kadar eski düz metin T.C.'ler kör indeksle bulunamaz (mükerrer uyarısı kaçabilir), bu yüzden 2 ile 3 arası kısa tutulmalı.
 4. `--kontrol` "düz metin kalmadı" deyince `supabase/migration_kisisel_veri_sifreleme_tamamla.sql`
    (düz metin yazımını engeller, eski T.C. kısıtlarını ve günlükteki adları kaldırır).
 5. Supabase Table Editor'da `ogrenciler` / `personel` açılıp `enc:v1:` görüldüğü doğrulanır. Yedeklerdeki eski düz metin,
    saklama süresi dolunca kalkar.
 
-**Geri alma:** 4. adımdan önce `--geri-al --uygula` ile veri düz metne döner; ardından ortam değişkeni kaldırılır.
+**Geri alma:** 4. adımdan önce `npm run kisisel-veri:geri-al` ile veri düz metne döner; ardından ortam değişkeni kaldırılır.
 
 **Kapsam dışı (ayrı iş):** Storage'daki PDF'ler, Resend'e giden e-posta içeriği, kurum yetkililerinin adları.
 

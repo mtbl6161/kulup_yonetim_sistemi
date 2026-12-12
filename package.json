@@ -9,7 +9,10 @@
     "lint": "eslint",
     "test": "vitest run",
     "demo:e2e": "node scripts/demo-e2e.mjs",
-    "kisisel-veri": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/kisisel-veri-sifrele.mts"
+    "kisisel-veri": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/kisisel-veri-sifrele.mts",
+    "kisisel-veri:uygula": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/kisisel-veri-sifrele.mts --uygula",
+    "kisisel-veri:kontrol": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/kisisel-veri-sifrele.mts --kontrol",
+    "kisisel-veri:geri-al": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/kisisel-veri-sifrele.mts --geri-al --uygula"
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.0",

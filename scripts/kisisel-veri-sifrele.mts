@@ -6,10 +6,11 @@
 //
 // Kullanım (proje klasöründe):
 //   npm run kisisel-veri → yalnızca sayar, hiçbir şey yazmaz
-//   npm run kisisel-veri -- --uygula → şifreler
-//   npm run kisisel-veri -- --kontrol → düz metin kalan alan var mı
-//   npm run kisisel-veri -- --geri-al --uygula → şifreyi çözüp düz metne döndürür
-//   --okul 12 → yalnızca bir okul
+//   npm run kisisel-veri:uygula → şifreler
+//   npm run kisisel-veri:kontrol → düz metin kalan alan var mı
+//   npm run kisisel-veri:geri-al → şifreyi çözüp düz metne döndürür
+//   --okul 12 → yalnızca bir okul (doğrudan node ile: node --experimental-strip-types scripts/kisisel-veri-sifrele.mts --uygula --okul 12)
+// Not: Windows PowerShell 5.1 "npm run x -- --arg" yazımındaki -- işaretini yutar; bu yüzden her işlemin ayrı npm komutu var.
 import { existsSync } from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
 import {

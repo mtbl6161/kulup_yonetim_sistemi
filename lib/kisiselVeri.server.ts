@@ -7,9 +7,10 @@ import {
   KAPSAM, ayristir, coz, dekAc, dekSar, genelIndeksAnahtari, kekOku, korIndeks, okulIndeksAnahtari, sifrele, sifreliKolonMu, yeniDek,
 } from './kisiselVeriKripto'
 
-let kekOnbellek: Buffer | null | undefined
+// Yalnızca bulunan anahtar önbelleğe alınır: değişken sonradan tanımlanırsa (ör. .env.local değişti) yeniden okunur
+let kekOnbellek: Buffer | null = null
 export function kek(): Buffer | null {
-  if (kekOnbellek === undefined) kekOnbellek = kekOku(process.env.KISISEL_VERI_ANAHTARI)
+  kekOnbellek ??= kekOku(process.env.KISISEL_VERI_ANAHTARI)
   return kekOnbellek
 }
 export const sifrelemeAcik = () => !!kek()
