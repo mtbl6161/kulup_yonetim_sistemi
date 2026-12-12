@@ -158,4 +158,16 @@ describe('şifreli Supabase istemcisi', () => {
     const islemler = sunucu.mock.calls.map(c => JSON.parse(String((c[1] as RequestInit).body)).islem)
     expect(islemler).toEqual(['coz'])
   })
+
+  it('daha önce çözülmüş değerleri ikinci okumada da çözülmüş verir (sunucuya yeniden sormadan)', async () => {
+    const sunucu = sahteSunucu()
+    vi.stubGlobal('fetch', sunucu)
+    const v = sifrele(dek, OKUL, 1, 'siniflar', 'ogretmen', 'AYŞE HOCA')
+    const ilk = await sahteIstemci([{ ogretmen: v }]).istemci.from('siniflar').select('*')
+    const ikinci = await sahteIstemci([{ ogretmen: v }]).istemci.from('siniflar').select('*')
+    expect(ilk.data[0].ogretmen).toBe('AYŞE HOCA')
+    expect(ikinci.data[0].ogretmen).toBe('AYŞE HOCA')
+    expect(sunucu.mock.calls).toHaveLength(1)
+  })
 })
+

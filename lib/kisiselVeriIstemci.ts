@@ -53,7 +53,7 @@ export function kisiselVeriBelleginiTemizle() { cozulmus.clear(); durumSozu = nu
 
 // ── Çözme ────────────────────────────────────────────────────────
 function topla(v: unknown, hedef: Set<string>) {
-  if (typeof v === 'string') { if (v.startsWith(ONEK) && !cozulmus.has(v)) hedef.add(v); return }
+  if (typeof v === 'string') { if (v.startsWith(ONEK)) hedef.add(v); return }
   if (Array.isArray(v)) { for (const x of v) topla(x, hedef); return }
   if (v && typeof v === 'object') for (const x of Object.values(v)) topla(x, hedef)
 }
@@ -107,6 +107,7 @@ export async function kvCoz<T>(oturum: Oturum, veri: T): Promise<T> {
   const istenen = new Set<string>()
   topla(veri, istenen)
   if (!istenen.size) return veri
+  // Daha önce çözülmüş değerler sunucuya sorulmaz (cozdur süzer) ama yerine yine konur
   await cozdur(oturum, [...istenen])
   return yerlestir(veri) as T
 }
