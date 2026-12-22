@@ -17,16 +17,25 @@ export default function LoginPage() {
   const [mod, setMod] = useState<'giris' | 'sifre-sifirla'>('giris')
   const [sifirlaEmail, setSifirlaEmail] = useState('')
   const [sifirlaBasarili, setSifirlaBasarili] = useState(false)
+  // E-postasını henüz onaylamamış hesap: hangi adrese yeniden onay postası gönderileceği
+  const [onaysizEmail, setOnaysizEmail] = useState<string | null>(null)
+  const [onayPostasi, setOnayPostasi] = useState<'bekliyor' | 'gonderiliyor' | 'gonderildi'>('bekliyor')
+  const [onayHatasi, setOnayHatasi] = useState<string | null>(null)
   const router = useRouter()
 
   async function handleLogin(e: React.SyntheticEvent) {
     e.preventDefault()
     setLoading(true)
     setError(null)
+    setOnaysizEmail(null)
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) {
-        if (error.message.includes('Invalid login credentials')) {
+        if (error.code === 'email_not_confirmed') {
+          setOnaysizEmail(email)
+          setOnayPostasi('bekliyor')
+          setOnayHatasi(null)
+        } else if (error.message.includes('Invalid login credentials')) {
           setError('E-posta veya şifre hatalı. Henüz kayıt olmadıysanız lütfen önce "Kayıt Ol" kısmından okulunuzu oluşturun.')
         } else {
           setError('Giriş Hatası: ' + error.message)
@@ -49,6 +58,22 @@ export default function LoginPage() {
       setError('Sistem Hatası: ' + hataMesaji(err))
       setLoading(false)
     }
+  }
+
+  async function onayPostasiGonder() {
+    if (!onaysizEmail) return
+    setOnayPostasi('gonderiliyor')
+    setOnayHatasi(null)
+    try {
+      const { error } = await supabase.auth.resend({ type: 'signup', email: onaysizEmail })
+      if (!error) { setOnayPostasi('gonderildi'); return }
+      setOnayHatasi(error.code === 'over_email_send_rate_limit' || error.status === 429
+        ? 'Kısa süre önce bir posta gönderildi. Lütfen birkaç dakika bekleyip yeniden deneyin.'
+        : 'Onay postası gönderilemedi. Lütfen biraz sonra yeniden deneyin.')
+    } catch {
+      setOnayHatasi('Bağlantı hatası. Lütfen yeniden deneyin.')
+    }
+    setOnayPostasi('bekliyor')
   }
 
   async function handleSifreSifirla(e: React.SyntheticEvent) {
@@ -137,7 +162,26 @@ export default function LoginPage() {
                 <p>Klüp360 Yönetim Paneli</p>
               </div>
 
-              {error && <div className="au-alert"><AlertTriangle size={18} />{error}</div>}
+              {error && <div className="au-alert" role="alert"><AlertTriangle size={18} />{error}</div>}
+
+              {onaysizEmail && (
+                <div className="au-onay" role="status">
+                  <Mail size={18} />
+                  <div>
+                    <strong>{onayPostasi === 'gonderildi' ? 'Onay postası yeniden gönderildi' : 'E-posta adresiniz henüz onaylanmamış'}</strong>
+                    <p>
+                      <b>{onaysizEmail}</b> adresine gönderdiğimiz postadaki bağlantıya tıklayın, sonra buradan giriş yapın.
+                      Postayı göremiyorsanız gereksiz (spam) klasörüne de bakın.
+                    </p>
+                    {onayHatasi && <p className="au-onay-hata">{onayHatasi}</p>}
+                    {onayPostasi !== 'gonderildi' && (
+                      <button type="button" className="au-onay-btn" onClick={onayPostasiGonder} disabled={onayPostasi === 'gonderiliyor'}>
+                        {onayPostasi === 'gonderiliyor' ? 'Gönderiliyor...' : 'Onay postasını yeniden gönder'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
 
               <form onSubmit={handleLogin} className="au-form">
                 <label className="au-field">
@@ -151,7 +195,7 @@ export default function LoginPage() {
                 <label className="au-field">
                   <span className="au-field-row">
                     Şifre
-                    <button type="button" className="au-link" onClick={() => { setMod('sifre-sifirla'); setSifirlaEmail(email); setError(null) }}>Şifremi unuttum</button>
+                    <button type="button" className="au-link" onClick={() => { setMod('sifre-sifirla'); setSifirlaEmail(email); setError(null); setOnaysizEmail(null) }}>Şifremi unuttum</button>
                   </span>
                   <div className="au-input-wrap">
                     <Lock size={18} />
@@ -241,6 +285,16 @@ const CSS = `
 .au-alert{background:#fdf0ee;border:1px solid #f3c4bd;color:var(--danger);padding:12px 15px;border-radius:8px;
   margin-bottom:22px;font-size:13px;display:flex;align-items:center;gap:10px;line-height:1.5}
 .au-alert svg{flex-shrink:0}
+.au-onay{background:#fffbeb;border:1px solid #fcd34d;color:#78350f;padding:14px 15px;border-radius:8px;
+  margin-bottom:22px;font-size:13.5px;display:flex;align-items:flex-start;gap:11px;line-height:1.5}
+.au-onay>svg{flex-shrink:0;margin-top:1px}
+.au-onay>div{min-width:0}
+.au-onay p{margin:4px 0 0;overflow-wrap:anywhere}
+.au-onay-hata{color:var(--danger);font-weight:600}
+.au-onay-btn{margin-top:11px;min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--g);background:#fff;
+  color:var(--g);font:inherit;font-weight:600;cursor:pointer}
+.au-onay-btn:hover:not(:disabled){background:var(--g);color:#fff}
+.au-onay-btn:disabled{opacity:.7;cursor:default}
 .au-ok{background:#f0fdf4;border:1px solid #86efac;color:#166534;padding:16px;border-radius:8px;
   font-size:14px;display:flex;align-items:flex-start;gap:12px}
 .au-ok svg{flex-shrink:0;margin-top:1px}
