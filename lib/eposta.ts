@@ -10,13 +10,16 @@ export interface Eposta {
   html: string
   replyTo?: string
   attachments?: { filename: string; content: string }[]
+  /** Aynı anahtarla 24 saat içindeki ikinci gönderim yok sayılır */
+  tekrarAnahtari?: string
 }
 
 /** E-postayı gönderir; başarısız olursa hata fırlatır. Gönderim kimliğini döner. */
 export async function epostaGonder(e: Eposta): Promise<string | undefined> {
   if (!process.env.RESEND_API_KEY) throw new Error('RESEND_API_KEY tanımlı değil')
   const resend = new Resend(process.env.RESEND_API_KEY)
-  const { data, error } = await resend.emails.send({ from: GONDEREN(), ...e })
+  const { tekrarAnahtari, ...posta } = e
+  const { data, error } = await resend.emails.send({ from: GONDEREN(), ...posta }, tekrarAnahtari ? { idempotencyKey: tekrarAnahtari } : undefined)
   if (error) throw new Error(error.message)
   return data?.id
 }

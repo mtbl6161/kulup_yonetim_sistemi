@@ -1,11 +1,12 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
+import { DESTEK_EPOSTA } from '@/lib/destek'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { AYLAR } from '@/lib/hesaplama'
 import { useAy } from '@/lib/AyContext'
 import { useAuth } from '@/lib/AuthContext'
-import { LogOut, User, LayoutDashboard, Users, Calendar, BookOpen, Clock, BarChart3, Wallet, Landmark, TrendingUp, FileText, Settings, GraduationCap, School, ChevronDown, ClipboardList, Activity, Calculator, Globe, BookText, FolderCheck, Search, ChevronsLeft, X, Handshake, UserPlus } from 'lucide-react'
+import { LogOut, User, LayoutDashboard, Users, Calendar, BookOpen, Clock, BarChart3, Wallet, Landmark, TrendingUp, FileText, Settings, GraduationCap, School, ChevronDown, ClipboardList, Activity, Calculator, Globe, LifeBuoy, BookText, FolderCheck, Search, ChevronsLeft, X, Handshake, UserPlus } from 'lucide-react'
 import Logo, { BrandMark } from '@/components/brand/Logo'
 import { useDegisince } from '@/lib/useDegisince'
 import { useYukleme } from '@/lib/useYukleme'
@@ -391,6 +392,7 @@ export default function Sidebar({ collapsed, setCollapsed, mobilAcik = false, on
               {item.icon}
             </Link>
           ))}
+          <a href={`mailto:${DESTEK_EPOSTA}`} title={`Destek: ${DESTEK_EPOSTA}`} aria-label="Destek ekibine yaz" style={simgeDugme}><LifeBuoy size={16} /></a>
           <Link href="/tanitim" title="Web sitesi" aria-label="Web sitesi" style={simgeDugme}><Globe size={16} /></Link>
           <div style={{ flex: collapsed ? 0 : 1 }} />
           <button onClick={() => signOut()} title="Güvenli çıkış" aria-label="Güvenli çıkış" style={{ ...simgeDugme, color: 'var(--danger)', borderColor: 'var(--danger-border)' }}>

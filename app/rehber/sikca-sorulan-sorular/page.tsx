@@ -57,7 +57,7 @@ export default function Page() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }} />
-      <PublicShell>
+      <PublicShell cagri={{ baslik: 'Cevabı ekranda görün', metin: 'Klüp360’ı dolu bir örnek okulla, kayıt olmadan deneyebilirsiniz.' }}>
         <section className="pub-hero">
           <div className="pub-container">
             <Link href="/rehber" className="pub-ust">Rehber ve araçlar</Link>

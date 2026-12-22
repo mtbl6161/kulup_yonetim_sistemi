@@ -39,7 +39,7 @@ const sablonlar = [
 
 export default function Page() {
   return (
-    <PublicShell>
+    <PublicShell cagri={{ baslik: 'Belgeleri her ay yeniden doldurmayın', metin: 'Klüp360 puantajı, bordroyu, bilançoyu ve denetim dosyasını girdiğiniz kayıtlardan hazırlar. Örnek okulda kayıt olmadan deneyebilirsiniz.' }}>
       <style>{CSS}</style>
       <section className="pub-hero">
         <div className="pub-container">

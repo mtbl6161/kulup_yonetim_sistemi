@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function Page() {
   return (
-    <PublicShell>
+    <PublicShell cagri={{ baslik: 'Kulübünüzü yeni mi açıyorsunuz?', metin: 'Sınıf, öğrenci ve personel kayıtlarını baştan düzenli tutun. Klüp360’ı örnek okulda kayıt olmadan deneyebilirsiniz.' }}>
       <section className="pub-hero">
         <div className="pub-container">
           <Link href="/rehber" className="pub-ust">Rehber ve araçlar</Link>

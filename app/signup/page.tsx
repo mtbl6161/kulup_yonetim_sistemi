@@ -25,6 +25,10 @@ import {
   Calculator
 } from 'lucide-react'
 import { useYukleme } from '@/lib/useYukleme'
+import { saatUcretiSinirlari } from '@/lib/maliDegerler'
+
+const SINIR = saatUcretiSinirlari()
+const tlYaz = (n: number) => `${n.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} TL`
 
 const sb = createBrowserClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -286,7 +290,8 @@ export default function SignupPage() {
                   </div>
                 </Field>
                 <Field icon={<DollarSign size={15} />} label="Saatlik Ücret (₺)">
-                  <input className="su-input" type="number" value={saatUcreti} onChange={e => setSaatUcreti(e.target.value)} placeholder="Örn: 64.75" min="0.01" step="0.01" required />
+                  <input className="su-input" type="number" value={saatUcreti} onChange={e => setSaatUcreti(e.target.value)} placeholder={`Örn: ${SINIR.enCok}`} min="0.01" step="0.01" required />
+                  <small style={{ fontSize: 12, color: '#5f6876', lineHeight: 1.5 }}>Veliden alınan bir etkinlik saatinin ücreti. Yönergeye göre {tlYaz(SINIR.enAz)} ile {tlYaz(SINIR.enCok)} arasında; beslenme varsa en çok {tlYaz(SINIR.enCokYemekli)}.</small>
                 </Field>
               </div>
               {hata && <div className="su-error">{hata}</div>}

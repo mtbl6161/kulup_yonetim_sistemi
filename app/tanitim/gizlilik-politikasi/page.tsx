@@ -48,7 +48,14 @@ export default function GizlilikPolitikasiPage() {
               işlenmekte ve saklanmaktadır. Ayrıntılar için <a href="/tanitim/kvkk-aydinlatma-metni">KVKK Aydınlatma Metni</a>’ni inceleyebilirsiniz.
             </p>
 
-            <h2>5. Haklarınız</h2>
+            <h2>5. Ziyaret İstatistikleri</h2>
+            <p>
+              Tanıtım, rehber, hesaplama, kayıt ve giriş sayfaları ile demo açılışında çerez kullanmayan toplu
+              ziyaret istatistiği (Vercel Web Analytics) tutulabilir: açılan sayfa, gelinen site, ülke, tarayıcı
+              ve cihaz türü. Okulların kullandığı panel sayfaları bu ölçüme dahil edilmez.
+            </p>
+
+            <h2>6. Haklarınız</h2>
             <p>
               Verilerinizin silinmesini, düzeltilmesini veya dışa aktarılmasını talep etme hakkınız bulunmaktadır.
               Bu konudaki taleplerinizi <a href="/tanitim/iletisim">iletişim sayfamızdan</a> bize iletebilirsiniz.

@@ -2,6 +2,8 @@
 *.xlsx
 *.xlsm
 *.xls
+# Herkese açık boş şablonlar (/rehber/belgeler) yayına girer
+!public/sablonlar/*.xlsx
 
 # Ortam değişkenleri Vercel panelinden gelir, dosyalar yüklenmemeli
 .env*

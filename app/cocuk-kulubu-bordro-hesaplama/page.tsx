@@ -61,7 +61,7 @@ export default function Page() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }} />
-      <PublicShell>
+      <PublicShell cagri={{ baslik: 'Bütün personelin bordrosunu birlikte çıkarın', metin: 'Klüp360 tahsilat ve puantajdan bordroyu hazırlar, zarfları PDF olarak verir. Örnek okulda kayıt olmadan deneyebilirsiniz.' }}>
         <section className="pub-hero">
           <div className="pub-container">
             <Link href="/rehber" className="pub-ust">Rehber ve araçlar</Link>

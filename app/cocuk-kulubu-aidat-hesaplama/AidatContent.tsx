@@ -17,7 +17,7 @@ export default function AidatContent() {
   // İş günü elle düzenlenebilir; ay/yıl değişince resmî tatillere göre otomatik dolar.
   const [isGunu, setIsGunu] = useState(String(isGunuSayisi(now.getFullYear(), now.getMonth() + 1)))
   const [gunlukSaat, setGunlukSaat] = useState('2')
-  const [saatUcreti, setSaatUcreti] = useState('35')
+  const [saatUcreti, setSaatUcreti] = useState('55,14')
   const [kardes, setKardes] = useState(false)
 
   // Ay/yıl değiştiğinde iş gününü o ayın resmî iş günü sayısıyla güncelle

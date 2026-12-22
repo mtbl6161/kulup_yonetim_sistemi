@@ -32,6 +32,7 @@ import {
 import ConfirmModal from '@/components/ConfirmModal'
 import { Okul } from '@/lib/types'
 import { onayla } from '@/lib/diyalog'
+import { GOSTERGE, KATSAYI, MALI_YIL, guncelKesintiler, saatUcretiSinirlari } from '@/lib/maliDegerler'
 import { useDegisince } from '@/lib/useDegisince'
 import LisansSekmesi from '@/components/ayarlar/LisansSekmesi'
 import { DemoKapaliKart } from '@/components/DemoSeridi'
@@ -49,26 +50,12 @@ const DEFAULT_AYARLAR: Partial<Ayarlar> = {
   vergi_dairesi: '',
   vergi_no: '',
   sgk_no: '',
-  gosterge: 140,
-  katsayi: 1.387871,         // MEB memur maaş katsayısı
-  saat_ucreti: 64.75,        // 140 × 1.387871 / 3 (yemekli bölen=3)
+  gosterge: GOSTERGE,
+  katsayi: KATSAYI,
+  saat_ucreti: saatUcretiSinirlari().enCokYemekli,
   gunluk_saat: 6,
   yemek: true,
-  asgari_ucret: 33030,
-  sgk_kisi_pay: 0.14,
-  sgk_issizlik_kisi: 0.01,
-  sgk_kisa_vadeli: 0.0225,
-  sgk_malulluk: 0.20,
-  sgk_saglik: 0.125,
-  sgk_issizlik_isveren: 0.03,
-  damga_vergi_orani: 0.00759,
-  vergi_dilimleri: [
-    { ust: 190000, oran: 0.15 },
-    { ust: 400000, oran: 0.20 },
-    { ust: 1500000, oran: 0.27 },
-    { ust: 5300000, oran: 0.35 },
-    { ust: 30000000, oran: 0.40 },
-  ],
+  ...guncelKesintiler(),
   dagitim_temel_gider: 26,
   dagitim_ogretmen: 55,
   dagitim_baskan: 7,
@@ -660,20 +647,11 @@ export default function AyarlarPage() {
                   <div className="card-title" style={{ margin: 0 }}><Scale size={20} color="var(--accent2)" /> Yıllık Gelir Vergisi Dilimleri</div>
                   <div style={{ display: 'flex', gap: 10 }}>
                     <button className="btn btn-secondary btn-sm" onClick={async () => {
-                      if (await onayla('2026 yılı resmi vergi dilimleri yüklenecektir. Mevcut dilimleriniz silinebilir. Devam edilsin mi?')) {
-                        setForm(f => ({
-                          ...f,
-                          vergi_dilimleri: [
-                            { "ust": 220000, "oran": 0.15 },
-                            { "ust": 480000, "oran": 0.20 },
-                            { "ust": 1800000, "oran": 0.27 },
-                            { "ust": 6000000, "oran": 0.35 },
-                            { "ust": 99999999, "oran": 0.40 }
-                          ]
-                        }))
+                      if (await onayla(`${MALI_YIL} yılının vergi dilimleri, asgari ücreti ve SGK oranları yüklenecek; bu alanlardaki mevcut değerler değişir. Kaydet düğmesine basana kadar uygulanmaz. Devam edilsin mi?`)) {
+                        setForm(f => ({ ...f, ...guncelKesintiler() }))
                       }
                     }}>
-                      <Download size={14} /> 2026 Dilimlerini Yükle
+                      <Download size={14} /> {MALI_YIL} Değerlerini Yükle
                     </button>
                     <button className="btn btn-secondary btn-sm" onClick={() => {
                       const d = [...(form.vergi_dilimleri || [])]

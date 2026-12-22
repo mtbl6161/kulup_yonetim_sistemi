@@ -44,7 +44,7 @@ export default function Page() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }} />
-      <PublicShell>
+      <PublicShell cagri={{ baslik: 'Dağıtımı her ay elle yapmayın', metin: 'Klüp360 toplanan aidatı yönergedeki oranlara göre dağıtır ve bilançoyu hazırlar. Örnek okulda kayıt olmadan deneyebilirsiniz.' }}>
         <section className="pub-hero">
           <div className="pub-container">
             <Link href="/rehber" className="pub-ust">Rehber ve araçlar</Link>

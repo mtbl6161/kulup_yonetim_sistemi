@@ -6,6 +6,8 @@ import { useAuth } from '@/lib/AuthContext'
 import { hataMesaji } from '@/lib/hata'
 import Logo from '@/components/brand/Logo'
 import { PlanSecici, SiparisOzeti } from '@/components/abonelik/PlanSecici'
+import VeriIndir from '@/components/abonelik/VeriIndir'
+import { DESTEK_EPOSTA } from '@/lib/destek'
 import { odemeyeYonlendir } from '@/lib/abonelikOdeme'
 import { PAKET_OZETI, planUcreti, tl, type AbonelikDonemi } from '@/lib/abonelikPlanlari'
 
@@ -27,6 +29,8 @@ export default function OdemeEkrani({ mod }: { mod: 'baslat' | 'yenile' }) {
   const denemeKalanGun = !yenile && okul?.odeme_durumu === 'deneme' && okul.lisans_bitis
     ? Math.ceil((new Date(okul.lisans_bitis).getTime() - simdi) / 86400000)
     : 0
+  // Hiç ödeme yapmamış okulun biten süresi abonelik değil denemedir
+  const denemeBitti = yenile && okul?.odeme_durumu === 'deneme'
   const tutar = planUcreti(donem)
 
   const ode = async () => {
@@ -69,8 +73,8 @@ export default function OdemeEkrani({ mod }: { mod: 'baslat' | 'yenile' }) {
           <div className="alert alert-warn oe-alert">
             <Info size={18} style={{ flexShrink: 0, marginTop: 1 }} />
             <span>
-              <strong>Aboneliğinizin süresi {okul?.lisans_bitis ? `${tarihYaz(okul.lisans_bitis)} tarihinde ` : ''}doldu.</strong>{' '}
-              Kayıtlarınız korunuyor; aboneliği yenilediğinizde erişiminiz hemen açılır.
+              <strong>{denemeBitti ? 'Ücretsiz denemeniz' : 'Aboneliğinizin süresi'} {okul?.lisans_bitis ? `${tarihYaz(okul.lisans_bitis)} tarihinde ` : ''}{denemeBitti ? 'bitti' : 'doldu'}.</strong>{' '}
+              Kayıtlarınız korunuyor; {denemeBitti ? 'abone olduğunuzda' : 'aboneliği yenilediğinizde'} erişiminiz hemen açılır.
             </span>
           </div>
         )}
@@ -81,7 +85,7 @@ export default function OdemeEkrani({ mod }: { mod: 'baslat' | 'yenile' }) {
           </div>
         )}
 
-        <h1 className="oe-h">{yenile ? 'Yenileme planınızı seçin' : 'Size uygun planı seçin'}</h1>
+        <h1 className="oe-h">{yenile && !denemeBitti ? 'Yenileme planınızı seçin' : 'Size uygun planı seçin'}</h1>
 
         <PlanSecici donem={donem} setDonem={setDonem} />
         <div style={{ margin: '20px 0' }}><SiparisOzeti donem={donem} /></div>
@@ -91,12 +95,20 @@ export default function OdemeEkrani({ mod }: { mod: 'baslat' | 'yenile' }) {
         <button type="button" className="oe-cta" onClick={ode} disabled={yukleniyor || !okul} aria-busy={yukleniyor}>
           {yukleniyor
             ? <><Loader2 size={18} className="animate-spin" /> Güvenli ödeme sayfası açılıyor…</>
-            : <>{yenile ? 'Aboneliği yenile' : 'Ödemeye geç'} · ₺{tl(tutar)} <ArrowRight size={18} /></>}
+            : <>{yenile && !denemeBitti ? 'Aboneliği yenile' : 'Ödemeye geç'} · ₺{tl(tutar)} <ArrowRight size={18} /></>}
         </button>
         <p className="oe-fine">
           Kart bilgilerinizi bir sonraki adımda Dodo Payments&apos;ın güvenli sayfasında girersiniz.
           Aboneliğiniz her {donem === 'year' ? 'yıl' : 'ay'} otomatik yenilenir; istediğiniz an Ayarlar › Abonelik&apos;ten iptal edebilirsiniz.
         </p>
+
+        <div className="oe-yardim">
+          {yenile && okul && <VeriIndir okulId={okul.id} />}
+          <p>
+            {denemeBitti ? 'Ek süreye ihtiyacınız mı var, bir sorunuz mu var?' : 'Bir sorunuz mu var?'}{' '}
+            <a href={`mailto:${DESTEK_EPOSTA}?subject=${encodeURIComponent(denemeBitti ? 'Deneme için ek süre' : 'Abonelik hakkında')}`}>{DESTEK_EPOSTA}</a> adresine yazın.
+          </p>
+        </div>
 
         <div className="oe-foot">
           {denemeKalanGun > 0 ? <Link href="/" className="oe-link">← Panele dön</Link> : <span />}
@@ -129,6 +141,9 @@ const CSS = `
 .oe-cta:focus-visible{outline:none;box-shadow:var(--ring)}
 .oe-cta:disabled{opacity:.72;cursor:wait}
 .oe-fine{font-size:13px;line-height:1.55;color:var(--text3);margin:14px 0 0}
+.oe-yardim{margin-top:24px;padding-top:18px;border-top:1px solid var(--border);display:grid;gap:12px}
+.oe-yardim p{margin:0;font-size:13.5px;color:var(--text2)}
+.oe-yardim a{color:var(--accent);font-weight:600}
 .oe-foot{display:flex;justify-content:space-between;align-items:center;margin-top:28px;padding-top:18px;border-top:1px solid var(--border)}
 .oe-link{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:0;font:inherit;font-size:13.5px;font-weight:600;color:var(--accent);text-decoration:none;cursor:pointer}
 .oe-link-d{color:var(--danger)}

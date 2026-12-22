@@ -5,6 +5,7 @@ import { haftaIciMi, tatilMi, gunSayisi, ogrenciUcretiHesapla, ayLabel } from '.
 import { bordroSatirlariHesapla } from '../bordroHesap'
 import { istisnaKartiOlustur } from '../hesapKontrol'
 import { sgkGunleri } from '../muhsgk'
+import { GOSTERGE, KATSAYI, guncelKesintiler } from '../maliDegerler'
 import type { Ayarlar, Personel, Tatil } from '../types'
 import {
   tohumluRastgele, kurgusalTc, kurgusalIban, kurgusalTelefon, kurgusalEposta,
@@ -90,14 +91,8 @@ export function demoAyarlari(okulId = DEMO_OKUL_ID): Ayarlar {
     vergi_dairesi: 'Örnek Vergi Dairesi', vergi_dairesi_kodu: '000000', vergi_no: '0000000000',
     sgk_no: '0000000000', sgk_sicil_no: '000000000000000000000', sgk_kontrol_no: '00', sgk_araci_no: '000',
     sgk_kanun_no: '05510', sgk_belge_turu: '01',
-    gosterge: 0, katsayi: 0, saat_ucreti: 35, gunluk_saat: 2, yemek: false,
-    asgari_ucret: 26005.5,
-    sgk_kisi_pay: 0.14, sgk_issizlik_kisi: 0.01, sgk_kisa_vadeli: 0.02, sgk_malulluk: 0.02, sgk_saglik: 0.075,
-    sgk_issizlik_isveren: 0.02, damga_vergi_orani: 0.00759,
-    vergi_dilimleri: [
-      { ust: 220000, oran: 0.15 }, { ust: 480000, oran: 0.2 }, { ust: 1800000, oran: 0.27 },
-      { ust: 6000000, oran: 0.35 }, { ust: 99999999, oran: 0.4 },
-    ],
+    gosterge: GOSTERGE, katsayi: KATSAYI, saat_ucreti: 45, gunluk_saat: 2, yemek: false,
+    ...guncelKesintiler(),
     dagitim_temel_gider: 26, dagitim_ogretmen: 55, dagitim_baskan: 7, dagitim_baskan_yrd: 5,
     dagitim_muhasebe: 2, dagitim_temizlik: 4, dagitim_denetim: 1,
     tavan_katsayi: 13184.78, ders_saati_sayisi: 6,

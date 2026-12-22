@@ -44,6 +44,8 @@ export function demoApiYaniti(yol: string, yontem: string): Response {
 }
 
 export function engellenecekMi(adres: URL, kendiKokeni: string): 'api' | 'dis' | null {
+  // Herkese açık iletişim formu: demoyu gezen ziyaretçi bize yazabilmeli; yalnızca kendi yazdığı mesaj gider
+  if (adres.origin === kendiKokeni && adres.pathname === '/api/iletisim') return null
   if (adres.origin === kendiKokeni && adres.pathname.startsWith('/api/')) return 'api'
   if (/(^|\.)supabase\.(co|in|com)$/i.test(adres.hostname)) return 'dis'
   const gercek = process.env.NEXT_PUBLIC_SUPABASE_URL

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
+import { KATSAYI, MALI_YIL } from '@/lib/maliDegerler'
 import { saatUcretiHesapla, fmtTL } from '@/lib/hesaplama'
 
 function num(v: string, fallback = 0): number {
@@ -11,7 +12,7 @@ function num(v: string, fallback = 0): number {
 
 export default function SaatUcretiContent() {
   const [gosterge, setGosterge] = useState('140')
-  const [katsayi, setKatsayi] = useState('0.9')
+  const [katsayi, setKatsayi] = useState(String(KATSAYI).replace('.', ','))
   const [yemek, setYemek] = useState(false)
   const [tip, setTip] = useState<'max' | 'min'>('max')
 
@@ -47,7 +48,7 @@ export default function SaatUcretiContent() {
             <input type="checkbox" checked={yemek} onChange={e => setYemek(e.target.checked)} />
             <span>Yemek ikramı var (÷3)</span>
           </label>
-          <p className="eh-note">Güncel resmî memur maaş katsayısını girin. Klüp360 uygulamasında bu değer otomatik güncel tutulur.</p>
+          <p className="eh-note">Temmuz–Aralık {MALI_YIL} memur maaş katsayısı ön tanımlıdır; katsayı değişirse yenisini yazın.</p>
         </div>
 
         <div className="eh-card eh-res">

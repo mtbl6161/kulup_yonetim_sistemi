@@ -13,9 +13,11 @@ import { useAuth } from '@/lib/AuthContext'
 import { uyari } from '@/lib/diyalog'
 import {
   CheckCircle2, PlusCircle, UserCheck, AlertTriangle, Megaphone, GraduationCap, ShieldCheck, Search, Info,
-  Check,
+  Check, Menu,
 } from 'lucide-react'
 import { useYukleme } from '@/lib/useYukleme'
+import { useMobilMenu } from '@/lib/MobilMenu'
+import BaslangicListesi from '@/components/BaslangicListesi'
 
 /** Vergi/SGK son günü hafta sonuna ya da resmî tatile denk gelirse ilk iş gününe kayar */
 function isGununeKaydir(yil: number, ay: number, gun: number): Date {
@@ -40,6 +42,9 @@ function Banner({ color, bg, border, icon, title, children, action }: { color: s
 export default function DashboardPage() {
   const { ay, yil } = useAy()
   const { okul, profil, session, demo } = useAuth()
+  const menu = useMobilMenu()
+  // Okulun bugüne kadar hiç tahsilatı / bordrosu oldu mu (sorgu başarısızsa "var" sayılır: kurulu okula adım listesi çıkmasın)
+  const [gecmis, setGecmis] = useState<{ tahsilat: boolean; bordro: boolean } | null>(null)
   const [ogrenciler, setOgrenciler] = useState<Ogrenci[]>([])
   const [tahsilatlar, setTahsilatlar] = useState<Tahsilat[]>([])
   const [prevTahsilatlar, setPrevTahsilatlar] = useState<Tahsilat[]>([])
@@ -98,6 +103,8 @@ export default function DashboardPage() {
       bankaDurumu,
       denetimDurumu,
       bakiyeler,
+      tahsilatVar,
+      bordroVar,
     ] = await Promise.all([
       supabase.from('ogrenciler').select('id,ad,soyad,sinif,aktif,ucretsiz_mi,kardes_indirimi,gunluk_saat,ogrenci_turu').eq('okul_id', okul?.id),
       supabase.from('tahsilat').select('ogrenci_id,tutar').eq('ay', ay).eq('yil', yil).eq('okul_id', okul?.id),
@@ -122,6 +129,8 @@ export default function DashboardPage() {
       // Önceki yıl yalnızca son 6 ay ona taştığında gerekir
       Promise.all([ay < 6 ? kulupAySonuBakiyeleri(yil - 1) : Promise.resolve(Array(12).fill(0)), kulupAySonuBakiyeleri(yil)])
         .then(([o, b]) => [...o, ...b]).catch(() => null),
+      supabase.from('tahsilat').select('id', { count: 'exact', head: true }).eq('okul_id', okul?.id),
+      supabase.from('bordro').select('id', { count: 'exact', head: true }).eq('okul_id', okul?.id),
     ])
 
     let pua: Pick<Puantaj, 'personel_id' | 'tarih' | 'saat'>[] = []
@@ -160,6 +169,7 @@ export default function DashboardPage() {
     setBanka(bankaDurumu)
     setDenetim(denetimDurumu)
     setBakiyeSerisi(bakiyeler)
+    setGecmis({ tahsilat: tahsilatVar.count !== 0, bordro: bordroVar.count !== 0 })
     setLoading(false)
   }, [ay, yil, okul?.id])
 
@@ -404,7 +414,7 @@ export default function DashboardPage() {
     const k = kalanGun(muhsgk.getDate())
     if (k >= 0 && k <= 7) uyarilar.push({ text: `${AYLAR[ay === 1 ? 12 : ay - 1]} MUHSGK beyannamesinin son günü ${k === 0 ? 'bugün' : `${k} gün sonra`} (${muhsgk.getDate()} ${AYLAR[ay]}).`, type: k <= 3 ? 'alert' : 'warn', link: '/bordro' })
   }
-  if (bordroDurumu === 0 && gunGecti(20)) uyarilar.push({ text: `${AYLAR[ay]} bordrosu tahakkuk edilmedi.`, type: 'alert', link: '/bordro' })
+  if (bordroDurumu === 0 && personel.length > 0 && gunGecti(20)) uyarilar.push({ text: `${AYLAR[ay]} bordrosu tahakkuk edilmedi.`, type: 'alert', link: '/bordro' })
   if (borcluSayisi > 0) {
     uyarilar.push({ text: `${borcluSayisi} öğrencinin ${AYLAR[ay]} aidatı ${aidatErken ? 'bekleniyor' : 'gecikmiş'} (toplam ${tlTam(toplamBorc)}).`, type: aidatErken ? 'info' : 'warn', link: '/odeme' })
   }
@@ -480,6 +490,11 @@ export default function DashboardPage() {
   const panelTitle: React.CSSProperties = { fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 600, letterSpacing: '-0.02em', margin: 0, color: 'var(--text)' }
   const tone = (t: string) => t === 'danger' || t === 'alert' ? 'var(--danger)' : t === 'warning' || t === 'warn' ? 'var(--warn)' : 'var(--accent)'
 
+  // Kurulum: adımlar bitene kadar liste görünür; hiç kayıt yokken sıfırlarla dolu pano yerine yalnızca liste
+  const kurulum = !loading && gecmis ? { sinif: siniflar.length > 0, ogrenci: ogrenciler.length > 0, personel: personel.length > 0, ...gecmis } : null
+  const kurulumSuruyor = !!kurulum && Object.values(kurulum).some(v => !v)
+  const bosHesap = !!kurulum && !kurulum.ogrenci && !kurulum.personel && !kurulum.tahsilat
+
   // Üst şerit bildirimleri: tek satır, sakin
   return (
     <div style={{ background: 'var(--bg)', minHeight: '100vh', padding: '24px 32px 40px' }}>
@@ -488,13 +503,16 @@ export default function DashboardPage() {
         {/* BAŞLIK */}
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
           <div>
-            <div style={{ fontSize: 12.5, color: 'var(--text3)', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                            {new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+            <div style={{ fontSize: 12.5, color: 'var(--text3)', display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+              {menu && (
+                <button type="button" className="mobil-menu-dugme" onClick={menu.ac} aria-label="Menüyü aç" title="Menü"><Menu size={20} /></button>
+              )}
+              {new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
             </div>
             <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 26, fontWeight: 600, margin: 0, letterSpacing: '-0.03em', color: 'var(--text)' }}>
               Hoş geldiniz, {profil?.ad?.split(' ')[0] || 'Yönetici'}
             </h1>
-            <div style={{ color: 'var(--text3)', marginTop: 3, fontSize: 13.5 }}>{ayLabel(ay, yil)} · tahsilat, kapasite ve bordro durumunuzun özeti</div>
+            <div style={{ color: 'var(--text3)', marginTop: 3, fontSize: 13.5 }}>{bosHesap ? 'Hesabınız hazır. Aşağıdaki adımlarla başlayın.' : `${ayLabel(ay, yil)} · tahsilat, kapasite ve bordro durumunuzun özeti`}</div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -533,7 +551,7 @@ export default function DashboardPage() {
         </header>
 
         {/* BİLDİRİMLER */}
-        {(duyuru || bildirimler.length > 0 || lisansBitisBanner || denetciDurumu === 'yok' || denetciDurumu === 'beklemede') && (
+        {(duyuru || bildirimler.length > 0 || lisansBitisBanner || (denetciDurumu === 'yok' && !bosHesap) || denetciDurumu === 'beklemede') && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {/* İl denetçisinin duyuruları ve "denetim tamamlandı" bildirimi: okul "Tamam" diyene ya da son tarih geçene kadar */}
             {bildirimler.map(b => (
@@ -570,7 +588,7 @@ export default function DashboardPage() {
                 action={<Link href="/odeme-yap" className={`btn btn-sm ${lisansBitisBanner.seviye === 'kritik' ? 'btn-danger' : 'btn-warn'}`} style={{ textDecoration: 'none' }}>Yenile</Link>}
               >Kesintisiz kullanım için <strong>{lisansBitisBanner.kalanGun} gün</strong> içinde yenileme yapmalısınız.</Banner>
             )}
-            {denetciDurumu === 'yok' && (
+            {denetciDurumu === 'yok' && !bosHesap && (
               <Banner color="var(--accent)" bg="var(--accent-lighter)" border="#c9d4fa" icon={<ShieldCheck size={16} />} title="Denetçi paneliniz henüz aktif değil."
                 action={<button onClick={openDenetciModal} className="btn btn-primary btn-sm">Talep oluştur</button>}
               >İlinize ait denetim mekanizmasını başlatmak için talep oluşturabilirsiniz.</Banner>
@@ -583,6 +601,9 @@ export default function DashboardPage() {
           </div>
         )}
 
+        {kurulum && kurulumSuruyor && <BaslangicListesi durum={kurulum} />}
+
+        {!bosHesap && <>
         {/* ÖZET KARTLARI */}
         <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 16 }}>
           {/* Bankada kalan: son 6 ayın ay sonu bakiyesi */}
@@ -960,6 +981,7 @@ export default function DashboardPage() {
             </section>
           </div>
         </div>
+        </>}
       </div>
 
       {/* Denetçi talep penceresi */}

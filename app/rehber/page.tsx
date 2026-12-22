@@ -76,7 +76,7 @@ const rehberler = [
 
 export default function Page() {
   return (
-    <PublicShell>
+    <PublicShell cagri={{ baslik: 'Hesapları ve belgeleri tek yerde toplayın', metin: 'Klüp360 aidat, bordro ve denetim dosyasını birlikte yürütür. Örnek okulda kayıt olmadan deneyebilirsiniz.' }}>
       <style>{CSS}</style>
       <section className="pub-hero">
         <div className="pub-container">

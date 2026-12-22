@@ -1,6 +1,7 @@
 'use client'
 import { useState, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
+import { OZEL_SAAT_KOLONU, ozelSaatOku } from '@/lib/ogrenciSaati'
 import { logIslem } from '@/lib/audit'
 import { Ogrenci, Personel, OgrenciTuru } from '@/lib/types'
 import { Upload, Download, X, CheckCircle, AlertTriangle, FileSpreadsheet, Copy } from 'lucide-react'
@@ -32,11 +33,11 @@ interface Props {
 const OGR_KOLONLAR = [
   'Ad', 'Soyad', 'TC Kimlik No', 'Sınıf', 'Öğretmen',
   'Anne Adı', 'Anne Telefonu', 'Veli Adı', 'Kardeş İndirimi (Evet/Hayır)',
-  'Ücretsiz Mi (Evet/Hayır)', 'Ücretsiz Nedeni', 'Günlük Ders Saati Limiti'
+  'Ücretsiz Mi (Evet/Hayır)', 'Ücretsiz Nedeni', OZEL_SAAT_KOLONU
 ]
 const OGR_ORNEK = [
   ['Ali', 'YILMAZ', '12345678901', '1-A', 'Ayşe Öğretmen', 'Fatma', '0532 111 2233', 'Ahmet YILMAZ', 'Hayır', 'Hayır', '', ''],
-  ['Zeynep', 'KAYA', '', '2-B', '', 'Emine', '0543 222 3344', 'Hasan KAYA', 'Evet', 'Evet', 'Şehit çocuğu', '2'],
+  ['Zeynep', 'KAYA', '', '2-B', '', 'Emine', '0543 222 3344', 'Hasan KAYA', 'Evet', 'Evet', 'Şehit çocuğu', ''],
 ]
 
 // Okul öğrencisi şablonu: kulübe özgü alanlar (kardeş indirimi, ücretsiz, ders saati) yok
@@ -56,12 +57,15 @@ const PER_GOREVLER = [
   'Muhasebe Personeli', 'Temizlik Personeli', 'Başkan', 'Başkan Yrd.', 'Denetim Yetkilisi',
 ]
 const PER_ORNEK = [
-  ['Ayşe ÖZTÜRK', '98765432109', '12345678901', 'Öğretmen', 'Kadrolu', 'Evet', 'Hayır', 'TR330006100519786457841326', '150000', '2311.01', 'Kadrolu MEB Personeli', 'Hayır', 'ayse@okul.k12.tr'],
-  ['Mehmet DEMİR', '', '', 'Başkan', 'Dışarıdan', 'Hayır', 'Evet', '', '0', '1112.01', 'Yönetici', 'Evet', 'mehmet@domain.com'],
+  ['Ayşe ÖZTÜRK', '98765432109', '12345678901', 'Öğretmen', 'Kadrolu', 'Evet', 'Hayır', 'TR330006100519786457841326', '150000', '2311.01', 'kadrolu', 'Hayır', 'ayse@okul.k12.tr'],
+  ['Mehmet DEMİR', '12345678901', '', 'Usta Öğretici', 'Dışarıdan', 'Evet', 'Evet', 'TR330006100519786457841326', '0', '2320.02', 'sgk', 'Hayır', 'mehmet@domain.com'],
 ]
 
+/** Türkçe küçük harf: "HAYIR" → "hayır" (toLowerCase "hayir" üretir ve satır reddedilirdi) */
+const kucuk = (s: string) => s.trim().toLocaleLowerCase('tr-TR')
+
 function evet(s: string): boolean {
-  return s.trim().toLowerCase() === 'evet' || s.trim() === '1' || s.trim().toLowerCase() === 'true'
+  return ['evet', '1', 'true'].includes(kucuk(s)) || s.trim().toLowerCase() === 'true'
 }
 
 function normalizeAd(s: string): string {
@@ -123,7 +127,7 @@ export default function ImportModal({ tip, ogrenciTuru = 'kulup', mevcutOgrencil
     const sinif = (ham['Sınıf'] || '').trim()
     if (!sinif) hatalar.push('Sınıf boş')
 
-    const kardesStr = (ham['Kardeş İndirimi (Evet/Hayır)'] || '').trim().toLowerCase()
+    const kardesStr = kucuk(ham['Kardeş İndirimi (Evet/Hayır)'] || '')
     if (okulOgr) {
       // okul öğrencisi: kardeş indirimi kullanılmaz
     } else if (!kardesStr) {
@@ -131,6 +135,9 @@ export default function ImportModal({ tip, ogrenciTuru = 'kulup', mevcutOgrencil
     } else if (kardesStr !== 'evet' && kardesStr !== 'hayır') {
       hatalar.push('Kardeş İndirimi "Evet" veya "Hayır" olmalı')
     }
+
+    const ozelSaat = okulOgr ? {} : ozelSaatOku(ham)
+    if (ozelSaat.hata) hatalar.push(ozelSaat.hata)
 
     if (hatalar.length > 0) {
       return { index: idx, durum: 'hatali', hatalar, data: {}, ham }
@@ -161,7 +168,7 @@ export default function ImportModal({ tip, ogrenciTuru = 'kulup', mevcutOgrencil
       kardes_indirimi: evet(kardesStr),
       ucretsiz_mi: evet(ham['Ücretsiz Mi (Evet/Hayır)'] || ''),
       ucretsiz_nedeni: (ham['Ücretsiz Nedeni'] || '').trim() || undefined,
-      gunluk_saat: ham['Günlük Ders Saati Limiti'] ? (parseInt(ham['Günlük Ders Saati Limiti']) || undefined) : undefined,
+      gunluk_saat: ozelSaat.saat,
       ...(okulOgr ? { ogrenci_turu: 'okul' as const } : {}),
     }
 
@@ -203,28 +210,28 @@ export default function ImportModal({ tip, ogrenciTuru = 'kulup', mevcutOgrencil
       hatalar.push('IBAN TR ile başlamalı')
     }
 
-    const personelTuru = (ham['Personel Türü'] || '').trim().toLowerCase()
+    const personelTuru = kucuk(ham['Personel Türü'] || '')
     if (!personelTuru) {
       hatalar.push('Personel Türü boş')
     } else if (personelTuru !== 'kadrolu' && personelTuru !== 'sgk') {
       hatalar.push('Personel Türü "kadrolu" veya "sgk" olmalı')
     }
 
-    const sgkLiStr = (ham['SGK\'lı mı (Evet/Hayır)'] || '').trim().toLowerCase()
+    const sgkLiStr = kucuk(ham['SGK\'lı mı (Evet/Hayır)'] || '')
     if (!sgkLiStr) {
       hatalar.push('SGK\'lı mı boş')
     } else if (sgkLiStr !== 'evet' && sgkLiStr !== 'hayır') {
       hatalar.push('SGK\'lı mı "Evet" veya "Hayır" olmalı')
     }
 
-    const emekliStr = (ham['Emekli mi (Evet/Hayır)'] || '').trim().toLowerCase()
+    const emekliStr = kucuk(ham['Emekli mi (Evet/Hayır)'] || '')
     if (!emekliStr) {
       hatalar.push('Emekli mi boş')
     } else if (emekliStr !== 'evet' && emekliStr !== 'hayır') {
       hatalar.push('Emekli mi "Evet" veya "Hayır" olmalı')
     }
 
-    const vergiStr = (ham['Vergi İstisnası (Evet/Hayır)'] || '').trim().toLowerCase()
+    const vergiStr = kucuk(ham['Vergi İstisnası (Evet/Hayır)'] || '')
     if (!vergiStr) {
       hatalar.push('Vergi İstisnası boş')
     } else if (vergiStr !== 'evet' && vergiStr !== 'hayır') {
@@ -367,13 +374,15 @@ export default function ImportModal({ tip, ogrenciTuru = 'kulup', mevcutOgrencil
       atlanan: satirlar.filter(s => s.durum === 'muskerrer').length,
       hatali: satirlar.filter(s => s.durum === 'hatali').length,
     })
-    setAdim('sonuc')
-    onTamamlandi()
+    setAdim('sonuc') // liste, sonuç ekranı kapatılınca yenilenir (kapat)
   }
 
   const gecerliSayisi = satirlar.filter(s => s.durum === 'gecerli').length
   const muskSayisi = satirlar.filter(s => s.durum === 'muskerrer').length
   const hatalıSayisi = satirlar.filter(s => s.durum === 'hatali').length
+
+  // Aktarım bittiyse kapatırken üst sayfanın listesi yenilenir
+  const kapat = () => (sonuc ? onTamamlandi() : onKapat())
 
   // ── Render ────────────────────────────────────────────────────
   return (
@@ -396,7 +405,7 @@ export default function ImportModal({ tip, ogrenciTuru = 'kulup', mevcutOgrencil
               {okulOgr ? 'Okul Öğrencisi' : tip === 'ogrenci' ? 'Öğrenci' : 'Personel'} Toplu İçe Aktar
             </strong>
           </div>
-          <button onClick={onKapat} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#999' }}>
+          <button onClick={kapat} aria-label="Kapat" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#999' }}>
             <X size={20} />
           </button>
         </div>
@@ -633,7 +642,7 @@ export default function ImportModal({ tip, ogrenciTuru = 'kulup', mevcutOgrencil
             </>
           )}
           {adim === 'sonuc' && (
-            <button onClick={onKapat} className="btn btn-primary">Kapat</button>
+            <button onClick={kapat} className="btn btn-primary">Kapat</button>
           )}
         </div>
       </div>

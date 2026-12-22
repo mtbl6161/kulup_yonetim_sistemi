@@ -3,15 +3,10 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { gelirVergisiHesapla, fmtTL } from '@/lib/hesaplama'
-import type { VergiDilimi } from '@/lib/types'
+import { VERGI_DILIMLERI } from '@/lib/maliDegerler'
 
-const DILIMLER: VergiDilimi[] = [
-  { ust: 220000, oran: 0.15 },
-  { ust: 480000, oran: 0.20 },
-  { ust: 1800000, oran: 0.27 },
-  { ust: 6000000, oran: 0.35 },
-  { ust: 99999999, oran: 0.40 },
-]
+// Sayfa 2026'ya özeldir; yeni yılın sayfası açılınca buradaki liste sabitlenmelidir
+const DILIMLER = VERGI_DILIMLERI
 
 function num(v: string, fallback = 0): number {
   const n = parseFloat(v.replace(/\./g, '').replace(',', '.'))

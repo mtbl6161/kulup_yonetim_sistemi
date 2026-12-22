@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { bordroHesapla, fmtTL } from '@/lib/hesaplama'
+import { MALI_YIL, guncelKesintiler } from '@/lib/maliDegerler'
 import type { Ayarlar } from '@/lib/types'
 
 /** Metni güvenli sayıya çevir */
@@ -18,21 +19,7 @@ function num(v: string, fallback = 0): number {
 const VARSAYILAN: Ayarlar = {
   saat_ucreti: 0,
   gunluk_saat: 0,
-  asgari_ucret: 26005.50,
-  sgk_kisi_pay: 0.14,
-  sgk_issizlik_kisi: 0.01,
-  sgk_kisa_vadeli: 0.02,
-  sgk_malulluk: 0.02,
-  sgk_saglik: 0.075,
-  sgk_issizlik_isveren: 0.02,
-  damga_vergi_orani: 0.00759,
-  vergi_dilimleri: [
-    { ust: 220000, oran: 0.15 },
-    { ust: 480000, oran: 0.20 },
-    { ust: 1800000, oran: 0.27 },
-    { ust: 6000000, oran: 0.35 },
-    { ust: 99999999, oran: 0.40 },
-  ],
+  ...guncelKesintiler(),
 } as Ayarlar
 
 export default function BordroContent() {
@@ -94,8 +81,7 @@ export default function BordroContent() {
           </div>
 
           <p className="bd-disc">
-            Oranlar güncel resmî değerlerle (SGK %14 + %1, damga %0,759, 2026 vergi dilimleri) ön tanımlıdır.
-            Klüp360 uygulamasında bu değerler otomatik güncel tutulur.
+            Oranlar güncel resmî değerlerle (SGK %14 + %1, damga %0,759, {MALI_YIL} vergi dilimleri ve asgari ücreti) ön tanımlıdır.
           </p>
         </div>
 

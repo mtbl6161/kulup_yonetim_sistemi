@@ -1,8 +1,7 @@
 import type { Metadata } from 'next'
-import type { ReactNode } from 'react'
 import Link from 'next/link'
 import PublicShell from '@/components/public/PublicShell'
-import { DENEME_GUN } from '@/lib/deneme'
+import DemoCagrisi from '@/components/public/DemoCagrisi'
 
 // Kaynak: MEB mevzuat listesindeki güncel metin (31.07.2024 değişiklikleri işlenmiş).
 // Yönerge değişirse madde özetlerini, KONTROL tarihini ve app/sitemap.ts'teki tarihi birlikte güncelleyin.
@@ -67,20 +66,6 @@ const SORULAR: [string, string][] = [
   ['Devamsızlıkta ücret iade edilir mi?',
     '7 günden uzun raporlu hastalık, doğal afet veya anne, baba ya da kardeşin ölümü gibi durumlarda gelinmeyen günlerin ücreti sonraki aya sayılır; sonraki ay ödeme yoksa iade edilir (madde 10).'],
 ]
-
-function Cagri({ baslik, children }: { baslik: string; children: ReactNode }) {
-  return (
-    <aside style={{ margin: '32px 0', padding: '22px 24px', borderRadius: 14, background: 'var(--soluk)', border: '1px solid var(--cizgi)' }}>
-      <p style={{ margin: '0 0 6px', fontSize: 19, fontWeight: 700, color: 'var(--tx)' }}>{baslik}</p>
-      <p style={{ margin: '0 0 16px' }}>{children}</p>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-        {/* /demo bir sayfa değil yönlendirme: Link ön yüklemesi demo oturumu açmasın */}
-        <a href="/demo" className="pub-btn pub-btn-primary" style={{ color: '#fff', textDecoration: 'none' }}>Demoyu deneyin</a>
-        <Link href="/signup" className="pub-btn pub-btn-ghost" style={{ color: 'var(--tx)', textDecoration: 'none' }}>{DENEME_GUN} gün ücretsiz başlayın</Link>
-      </div>
-    </aside>
-  )
-}
 
 function Oranlar({ baslik, sutun, satirlar }: { baslik: string; sutun: string; satirlar: [string, string][] }) {
   return (
@@ -184,10 +169,10 @@ export default function Page() {
             </ul>
             <p>Bu haklar için durumun belgelendirilmesi gerekir.</p>
 
-            <Cagri baslik="Aidatı ve bordroyu her ay elle mi hesaplıyorsunuz?">
+            <DemoCagrisi baslik="Aidatı ve bordroyu her ay elle mi hesaplıyorsunuz?">
               Klüp360 yoklama, aidat, puantaj ve bordroyu tek yerde tutar. Örnek bir okulla inceleyebilir ya da
               kendi okulunuzla başlayabilirsiniz.
-            </Cagri>
+            </DemoCagrisi>
 
             <h2 id="yonetim">Yönetim kurulu ve personel (madde 11, 12, 13)</h2>
             <p>Yönetim kurulu okul müdürünün başkanlığında şu üyelerden oluşur:</p>
@@ -259,9 +244,9 @@ export default function Page() {
             <h2 id="sorular">Sık sorulan sorular</h2>
             {SORULAR.map(([soru, cevap]) => <div key={soru}><h3>{soru}</h3><p>{cevap}</p></div>)}
 
-            <Cagri baslik="Kulübünüzün kayıtlarını denetime hazır tutun">
+            <DemoCagrisi baslik="Kulübünüzün kayıtlarını denetime hazır tutun">
               Yoklama, tahsilat, bordro, işletme defteri ve denetim dosyası Klüp360’ta bir arada durur.
-            </Cagri>
+            </DemoCagrisi>
           </div>
         </div>
       </section>

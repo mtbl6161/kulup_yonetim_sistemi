@@ -52,7 +52,7 @@ export default function Page() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }} />
-      <PublicShell>
+      <PublicShell cagri={{ baslik: 'Çocuk kulübü bordrosunu elle hesaplamayın', metin: 'Klüp360 her personelin kesintilerini yıllık matrahına göre hesaplar. Örnek okulda kayıt olmadan deneyebilirsiniz.' }}>
         <section className="pub-hero">
           <div className="pub-container">
             <Link href="/rehber" className="pub-ust">Rehber ve araçlar</Link>

@@ -1,5 +1,6 @@
 'use client'
 import { useState, useCallback } from 'react'
+import Link from 'next/link'
 import Topbar from '@/components/Topbar'
 import { useAy } from '@/lib/AyContext'
 import { perdeKapat } from '@/lib/perdeKapat'
@@ -15,7 +16,8 @@ import { CheckCircle2, FileText, Download, Mail, Info, RotateCw, AlertTriangle, 
 import { useRef } from 'react'
 import BordroZarfi from '@/components/BordroZarfi'
 import ConfirmModal from '@/components/ConfirmModal'
-import { uyari } from '@/lib/diyalog'
+import { onayla, uyari } from '@/lib/diyalog'
+import { MALI_YIL, eskimisDegerler } from '@/lib/maliDegerler'
 import { hataMesaji } from '@/lib/hata'
 import { useYukleme } from '@/lib/useYukleme'
 import { bordroOzetPdf, bordroGorunenSatirlar, bordroToplamlari, sgkGrupToplamlari } from '@/lib/bordroOzet'
@@ -419,6 +421,18 @@ export default function BordroPage() {
       
       const gercekGelir = (currentTahs || []).reduce((sum, t) => sum + (Number(t.tutar) || 0), 0)
       
+      // Dağıtılacak para yoksa herkese 0 TL yazılır; ilk bordroyu durdur, kayıtlı bordronun üzerine yazmadan önce sor
+      const dur = (neden: string) => { setMsg(neden); setLoading(false) }
+      if (gercekGelir <= 0) {
+        if (kaydedilmis.length === 0) return dur(`❌ ${ayLabel(ay, yil)} için tahsilat girilmediğinden bordro hesaplanmadı. Bordro, ayın aidat tahsilatlarından dağıtılır; önce Aidat Takibi'nden ödemeleri girin.`)
+        if (!await onayla(`${ayLabel(ay, yil)} için tahsilat görünmüyor. Devam ederseniz kayıtlı bordro silinir ve herkese 0 TL yazılır. Devam edilsin mi?`)) return dur('')
+      }
+      // Yeni yıl: güncellenmemiş oran ya da geçen yıldan kalan matrahla sessizce hesaplanmasın
+      const eskiler = demo ? [] : eskimisDegerler(ayarlar, yil)
+      if (eskiler.length > 0 && !await onayla(`Ayarlar'daki ${eskiler.join(' ve ')} ${yil} yılı için güncel görünmüyor; kesintiler yanlış çıkabilir. Önce Ayarlar'dan güncellemeniz önerilir. Yine de hesaplansın mı?`)) return dur('')
+      const matrahli = ay === 1 && !demo ? aktifPersonelListesi.filter(p => p.aktif !== false && Number(p.yillik_matrah || 0) > 0) : []
+      if (matrahli.length > 0 && !await onayla(`Ocak ayında devreden vergi matrahı sıfırdan başlar, ama ${matrahli.length} personelde geçen yıldan kalmış olabilecek matrah var: ${matrahli.slice(0, 5).map(p => p.ad).join(', ')}${matrahli.length > 5 ? '…' : ''}. Personel kartından sıfırlamadan devam edilsin mi?`)) return dur('')
+
       setMsg(`📊 Gerçekleşen Tahsilat Toplamı: ${fmt(gercekGelir)} TL Havuz`)
 
       // 2. Tahakkuk (havuz) kaydını bu gerçek rakamla güncelle/eşitle
@@ -430,9 +444,6 @@ export default function BordroPage() {
       setTahakkuk(freshTahakkuk)
       
       const finalGelir = gercekGelir
-      if (finalGelir <= 0) {
-        setMsg(prev => prev + ' ⚠️ Uyarı: Havuz "0" olarak hesaplandı. Lütfen tahsilatları kontrol edin.')
-      }
 
       const { yeniSatirlar, elenenGorevler } = bordroSatirlariHesapla({
         ayarlar, personel: aktifPersonelListesi, kaydedilmis, puantaj: puantajData, tatiller, ay, yil, gelir: finalGelir,
@@ -592,6 +603,17 @@ return (
           </div>
         )}
         {loading && <div className="no-print alert alert-info" style={{ marginBottom: 16 }}>⏳ Veriler yükleniyor...</div>}
+        {!loading && !demo && ayarlar && eskimisDegerler(ayarlar, yil).length > 0 && (
+          <div className="no-print alert alert-warn" style={{ marginBottom: 16 }}>
+            <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div>
+              <strong>Ayarlarınızdaki {eskimisDegerler(ayarlar, yil).join(' ve ')} {yil} yılı için güncel görünmüyor.</strong>{' '}
+              {yil === MALI_YIL
+                ? <>Vergi kesintileri yanlış çıkabilir. <Link href="/ayarlar">Ayarlar</Link> › vergi dilimleri bölümündeki “{MALI_YIL} Değerlerini Yükle” düğmesiyle düzeltip kaydedin.</>
+                : <>{yil} rakamları Resmî Gazete’de yayımlanınca <Link href="/ayarlar">Ayarlar</Link>’dan girin; o zamana kadar bordro {MALI_YIL} değerleriyle hesaplanır.</>}
+            </div>
+          </div>
+        )}
 
         <div className="main-content">
           <div className="no-print card" style={{ marginBottom: 24, padding: '24px 30px' }}>

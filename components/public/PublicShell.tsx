@@ -1,3 +1,4 @@
+import DemoCagrisi from './DemoCagrisi'
 import Link from 'next/link'
 import { BrandMark, Wordmark } from '@/components/brand/Logo'
 import { PUBLIC_FONT_SINIFI } from './fontlar'
@@ -8,13 +9,17 @@ import PublicNav from './PublicNav'
  * Tanıtım sayfasıyla aynı tasarım dili: sola hizalı, belge gibi; kart, geçiş rengi ve süs hareketi yok.
  * Server component — içindeki PublicNav client sınırıdır (useAuth kullanır).
  */
-export default function PublicShell({ children }: { children: React.ReactNode }) {
+/** cagri: sayfa sonundaki demo çağrısı (yasal ve iletişim sayfalarında verilmez) */
+export default function PublicShell({ children, cagri }: { children: React.ReactNode; cagri?: { baslik: string; metin: string } }) {
   const yil = new Date().getFullYear()
   return (
     <div className={`pub ${PUBLIC_FONT_SINIFI}`}>
       <style>{PUBLIC_CSS}</style>
       <PublicNav />
-      <main className="pub-main">{children}</main>
+      <main className="pub-main">
+        {children}
+        {cagri && <div className="pub-container"><DemoCagrisi baslik={cagri.baslik}>{cagri.metin}</DemoCagrisi></div>}
+      </main>
       <footer className="pub-footer">
         <div className="pub-container pub-footer-inner">
           <div className="pub-footer-brand">
