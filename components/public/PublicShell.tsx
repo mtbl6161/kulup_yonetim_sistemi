@@ -101,6 +101,7 @@ export const PUBLIC_CSS = `
 .pub-section{padding:clamp(32px,5vw,56px) 0}
 .pub-prose{max-width:72ch;border-top:2px solid var(--tx);padding-top:8px}
 .pub-prose h2{font-family:var(--baslik);font-size:clamp(21px,2.4vw,26px);font-weight:700;letter-spacing:-.01em;color:var(--tx);margin:40px 0 12px;line-height:1.25}
+.pub-prose h2[id]{scroll-margin-top:100px}
 .pub-prose h2:first-child{margin-top:24px}
 .pub-prose h3{font-family:var(--baslik);font-size:19px;font-weight:700;margin:28px 0 8px}
 .pub-prose p{color:var(--tx2);line-height:1.75;margin:0 0 16px}

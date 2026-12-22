@@ -53,7 +53,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${baseUrl}/rehber/cocuk-kulubu-yonetmeligi`,
-      lastModified: GUNCELLEME,
+      lastModified: new Date('2026-12-22'),
       changeFrequency: 'monthly',
       priority: 0.7,
     },
